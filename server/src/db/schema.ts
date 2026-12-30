@@ -173,7 +173,7 @@ export const sections = pgTable(
     candidateWarnings: jsonb("candidate_warnings").$type<SectionWarning[]>().notNull().default([]),
     candidateInputHash: text("candidate_input_hash"),
     warnings: jsonb("warnings").$type<SectionWarning[]>().notNull().default([]),
-    /** The inputs this text was last written or checked against. Null when unknown. */
+    /** The inputs this text was last written or checked against. Null when unknown, as on older drafts. */
     inputHash: text("input_hash"),
     /** Changed by hand since Claude wrote it. */
     edited: boolean("edited").notNull().default(false),

@@ -56,7 +56,10 @@ export async function latestRun(tx: Db, versionId: string) {
 
 type Version = typeof proposalVersions.$inferSelect;
 
-/** Changes whenever something Claude was given changes. Text can't be edited, so material IDs are enough. */
+/**
+ * Changes whenever something a section relies on changes. Timeline and pricing never appear in one (FR-7).
+ * Material text can't be edited, so IDs are enough.
+ */
 export const hashInputs = (version: Version, materials: { id: string; kept: boolean | null }[]) =>
   hashRequest([
     ...[
@@ -68,8 +71,6 @@ export const hashInputs = (version: Version, materials: { id: string; kept: bool
       version.projectScope,
       version.goalsAndObjectives,
       version.recommendedServices,
-      version.proposedTimeline,
-      version.estimatedPricing,
     ].map((value) => value ?? ""),
     ...materials
       .filter((item) => item.kept !== false)

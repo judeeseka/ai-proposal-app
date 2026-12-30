@@ -143,6 +143,8 @@ describe("generating a draft", () => {
     const p = await draft();
     await p.run();
     await t.send("patch", `${p.path}/intake`, owner.cookie, { estimatedPricing: "$7,000" });
+    expect(isOutdated(await p.read())).toBe(false); // No section shows the price.
+    await t.send("patch", `${p.path}/intake`, owner.cookie, { goalsAndObjectives: "Faster payments" });
     expect(isOutdated(await p.read())).toBe(true);
     const result = await p.run({ replace: true });
     expect([contents(result).introduction, isOutdated(result)]).toEqual(["New, for Acme.", false]);
