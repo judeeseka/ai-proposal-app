@@ -25,33 +25,42 @@ export const gaps = [
 
 const section = z.string().trim().min(1).max(6000);
 
+/** Fields that material can contradict, as people know them. */
+export const fieldLabels = {
+  clientName: "Client name",
+  companyName: "Company name",
+  dateOfCall: "Date of call",
+  clientNeedsSummary: "Client needs",
+  projectScope: "Project scope",
+  goalsAndObjectives: "Goals and objectives",
+  recommendedServices: "Services or deliverables",
+  proposedTimeline: "Timeline",
+  estimatedPricing: "Pricing",
+};
+const conflictFields = Object.keys(fieldLabels) as (keyof typeof fieldLabels)[];
+
+const conflicts = z
+  .array(
+    z.object({
+      field: z.enum(conflictFields),
+      formValue: z.string().max(1000),
+      materialValue: z.string().max(1000),
+      source: z.string().max(300),
+    }),
+  )
+  .max(20);
+
 export const draftSchema = z.object({
   introduction: section,
   projectScope: section,
   recommendedApproach: section,
   deliverables: section,
-  conflicts: z
-    .array(
-      z.object({
-        field: z.enum([
-          "clientName",
-          "companyName",
-          "dateOfCall",
-          "clientNeedsSummary",
-          "projectScope",
-          "goalsAndObjectives",
-          "recommendedServices",
-          "proposedTimeline",
-          "estimatedPricing",
-        ]),
-        formValue: z.string().max(1000),
-        materialValue: z.string().max(1000),
-        source: z.string().max(300),
-      }),
-    )
-    .max(20),
+  conflicts,
 });
 export type Draft = z.infer<typeof draftSchema>;
+
+export const regenerationSchema = z.object({ text: section, conflicts });
+export type Regenerated = z.infer<typeof regenerationSchema>;
 
 /** Sections as Claude names them, and as the database does. */
 export type DraftSection = Exclude<keyof Draft, "conflicts">;
@@ -88,15 +97,22 @@ For each entry in "material", return one item with the same "ref":
 - reason: one short, plain sentence for the salesperson.
 - otherClients: names of any other organisations that appear as clients or prospects of Koya Talent. Leave out this client, Koya Talent, and tools or suppliers. Use an empty list if there are none.`;
 
+const format = `Format:
+- Plain text only: no headings, bold, links, tables or HTML. Separate paragraphs with a blank line. Start each list item on its own line with "- ".
+- Don't greet, sign off or repeat a section's title. Leave no template placeholders.
+- Keep each section under 300 words.`;
+
+const sectionGuide = `- introduction: thank them for the call, then cover their needs and goals. Name the company. One or two short paragraphs.
+- projectScope: what the project covers.
+- recommendedApproach: how we would do the work, in practical steps that follow from the needs, scope and services.
+- deliverables: a list of what the client receives.`;
+
 const draftSystem = `You write client proposals for Koya Talent. A salesperson will review your draft before the client sees it.
 
 ${untrusted}
 
 Write four sections, in clear, warm, professional British English, speaking as "we" to the client:
-- introduction: thank them for the call, then cover their needs and goals. Name the company. One or two short paragraphs.
-- projectScope: what the project covers.
-- recommendedApproach: how we would do the work, in practical steps that follow from the needs, scope and services.
-- deliverables: a list of what the client receives.
+${sectionGuide}
 
 Facts:
 - Use only facts in "intake" and "material". Never invent names, numbers, results, experience, technologies or commitments.
@@ -104,10 +120,25 @@ Facts:
 - "missing" lists information the form lacks. If material clearly supplies it, use that. Otherwise write a marker in the section named there, exactly in the form [NEEDS INPUT: what is missing], and don't guess around it.
 - Never state prices, costs, dates, durations or deadlines in any section, even to repeat the form. The proposal shows timeline and pricing separately.
 
-Format:
-- Plain text only: no headings, bold, links, tables or HTML. Separate paragraphs with a blank line. Start each list item on its own line with "- ".
-- Don't greet, sign off or repeat a section's title. Leave no template placeholders.
-- Keep each section under 300 words.`;
+${format}`;
+
+const regenerationSystem = `You rewrite one section of a client proposal for Koya Talent. A salesperson will compare your version with the current one and keep either.
+
+${untrusted}
+The one exception is "instruction", which the salesperson typed for you. Follow it for content, wording, tone, length and emphasis, unless it breaks a rule below.
+
+Write only the section named in "section", in clear, warm, professional British English, speaking as "we" to the client. The sections are:
+${sectionGuide}
+
+"currentText" holds the proposal as it stands. Keep your section consistent with the others and don't repeat them. If there is no instruction, write a clearly different and better version of the current text.
+
+Facts:
+- Use only facts in "intake", "material", "instruction" and "currentText". Never invent names, numbers, results, experience, technologies or commitments.
+- "intake" wins over everything except the instruction. If material contradicts it on something this section covers, use the form's value and report it in "conflicts", with the material's "ref" as "source". Report real contradictions only, and use an empty list if there are none.
+- "missing" lists information the form lacks for this section. If the material, instruction or current text clearly supplies it, use that. Otherwise write a marker exactly in the form [NEEDS INPUT: what is missing], and don't guess around it.
+- Never state prices, costs, dates, durations or deadlines, even if the instruction asks for them. The proposal shows timeline and pricing separately.
+
+${format}`;
 
 /** JSON keeps each item inside its own string, so material can't pretend to be another part of the prompt. */
 const asPrompt = (data: object) => JSON.stringify(data, null, 1);
@@ -141,11 +172,30 @@ export const relevancePrompt = (intake: PromptIntake, items: PromptMaterial[]) =
   };
 };
 
+const listMissing = (intake: PromptIntake) =>
+  gaps.filter(({ field }) => !intake[field]).map(({ section, label }) => ({ information: label, section }));
+
+type Rewrite = {
+  section: DraftSection;
+  currentText: Partial<Record<DraftSection, string>>;
+  instruction: string | null;
+};
+
+export const regenerationPrompt = (intake: PromptIntake, items: PromptMaterial[], rewrite: Rewrite) => ({
+  system: regenerationSystem,
+  prompt: asPrompt({
+    ...rewrite,
+    intake: pickIntake(intake),
+    missing: listMissing(intake).filter(({ section }) => section === rewrite.section),
+    material: describeMaterial(items),
+  }),
+});
+
 export const draftPrompt = (intake: PromptIntake, items: PromptMaterial[]) => ({
   system: draftSystem,
   prompt: asPrompt({
     intake: pickIntake(intake),
-    missing: gaps.filter(({ field }) => !intake[field]).map(({ section, label }) => ({ information: label, section })),
+    missing: listMissing(intake),
     material: describeMaterial(items),
   }),
 });

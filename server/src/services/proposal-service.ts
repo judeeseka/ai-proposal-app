@@ -7,7 +7,7 @@ import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
-import { canEdit, canView } from "./proposal-policy.js";
+import { canEdit, canRevise, canView } from "./proposal-policy.js";
 
 const PAGE_SIZE = 20;
 
@@ -18,7 +18,7 @@ async function findProposal(tx: Db, user: SessionUser, id: string) {
   return proposal;
 }
 
-const latestVersion = (tx: Db, proposalId: string) =>
+export const latestVersion = (tx: Db, proposalId: string) =>
   tx
     .select()
     .from(proposalVersions)
@@ -49,14 +49,21 @@ export async function lockDraft(tx: Db, user: SessionUser, id: string) {
 export const touchProposal = (tx: Db, id: string) =>
   tx.update(proposals).set({ updatedAt: new Date() }).where(eq(proposals.id, id));
 
-/** Returns the proposal with its latest version and everything its page shows. */
-export async function getProposal(user: SessionUser, id: string) {
+/** Returns the proposal with one version, the latest by default, and everything its page shows. */
+export async function getProposal(user: SessionUser, id: string, versionNumber?: number) {
   const proposal = await findProposal(db, user, id);
-  const [[owner], [version], materials] = await Promise.all([
+  const [[owner], versions, materials] = await Promise.all([
     db.select({ name: users.name }).from(users).where(eq(users.id, proposal.ownerId)),
-    latestVersion(db, id),
+    db
+      .select()
+      .from(proposalVersions)
+      .where(eq(proposalVersions.proposalId, id))
+      .orderBy(desc(proposalVersions.versionNumber)),
     listMaterials(db, id),
   ]);
+  const version = versionNumber ? versions.find((item) => item.versionNumber === versionNumber) : versions[0];
+  if (versionNumber && !version) throw new NotFoundError();
+  const isLatest = version === versions[0];
   const [draft, runs] = version
     ? await Promise.all([
         db
@@ -81,12 +88,15 @@ export async function getProposal(user: SessionUser, id: string) {
   return {
     ...proposal,
     ownerName: owner!.name,
-    canEdit: canEdit(user, proposal) && version?.status === "draft",
+    canEdit: canEdit(user, proposal) && isLatest && version?.status === "draft",
+    canRevise: canEdit(user, proposal) && isLatest && !!version && canRevise(version.status),
+    isLatest,
     version: version ?? null,
+    versions: versions.map(({ versionNumber, status, createdAt }) => ({ versionNumber, status, createdAt })),
     sections: draft.map(({ inputHash, ...section }) => ({
       ...section,
       /** The intake or material changed after this text was written or last saved. */
-      outdated: inputHash !== null && inputHash !== currentHash,
+      outdated: isLatest && inputHash !== null && inputHash !== currentHash,
     })),
     materials,
     run: runs.run,

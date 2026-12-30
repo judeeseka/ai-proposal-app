@@ -7,8 +7,10 @@ import {
   listProposals,
   updateIntake,
 } from "../services/proposal-service.js";
+import { createVersion } from "../services/version-service.js";
 import type {
   CreateProposalRequest,
+  GetProposalRequest,
   IdRequest,
   ListProposalsRequest,
   UpdateIntakeRequest,
@@ -32,14 +34,18 @@ export const postProposal = async (
 
 export const getProposalById = async (
   req: Request,
-  res: Validated<IdRequest>,
+  res: Validated<GetProposalRequest>,
 ) => {
+  const { params, query } = res.locals.validated;
   res.json({
-    proposal: await getProposal(
-      currentUser(req),
-      res.locals.validated.params.id,
-    ),
+    proposal: await getProposal(currentUser(req), params.id, query.version),
   });
+};
+
+export const postVersion = async (req: Request, res: Validated<IdRequest>) => {
+  res
+    .status(201)
+    .json(await createVersion(currentUser(req), res.locals.validated.params.id));
 };
 
 export const patchIntake = async (

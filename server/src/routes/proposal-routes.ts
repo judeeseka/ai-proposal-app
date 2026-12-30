@@ -1,20 +1,23 @@
 import express, { Router } from "express";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
-import { getProposalById, getProposals, patchIntake, postProposal } from "../controllers/proposal-controller.js";
-import { patchSection } from "../controllers/section-controller.js";
+import { getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
+import { patchSection, postChoice, postRegenerate } from "../controllers/section-controller.js";
 import { readFile } from "../middlewares/file-middleware.js";
-import { limitGeneration } from "../middlewares/rate-limit-middleware.js";
+import { limitGeneration, limitRegeneration } from "../middlewares/rate-limit-middleware.js";
 import { requireUser } from "../middlewares/session-middleware.js";
 import { validate } from "../middlewares/validate-middleware.js";
 import {
+  chooseTextSchema,
   createProposalSchema,
   decideMaterialSchema,
   generateSchema,
+  getProposalSchema,
   idSchema,
   listProposalsSchema,
   materialSchema,
   pasteMaterialSchema,
+  regenerateSectionSchema,
   updateIntakeSchema,
   updateSectionSchema,
   uploadMaterialSchema,
@@ -29,10 +32,18 @@ proposalRoutes.post("/:id/materials/upload", readFile, validate(uploadMaterialSc
 proposalRoutes.use(express.json({ limit: "1mb" }));
 proposalRoutes.get("/", validate(listProposalsSchema), getProposals);
 proposalRoutes.post("/", validate(createProposalSchema), postProposal);
-proposalRoutes.get("/:id", validate(idSchema), getProposalById);
+proposalRoutes.get("/:id", validate(getProposalSchema), getProposalById);
 proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
+proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
 proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMaterial);
 proposalRoutes.patch("/:id/materials/:materialId", validate(decideMaterialSchema), patchMaterial);
 proposalRoutes.delete("/:id/materials/:materialId", validate(materialSchema), removeMaterial);
 proposalRoutes.post("/:id/generate", limitGeneration, validate(generateSchema), postGenerate);
 proposalRoutes.patch("/:id/sections/:kind", validate(updateSectionSchema), patchSection);
+proposalRoutes.post(
+  "/:id/sections/:kind/regenerate",
+  limitRegeneration,
+  validate(regenerateSectionSchema),
+  postRegenerate,
+);
+proposalRoutes.post("/:id/sections/:kind/candidate", validate(chooseTextSchema), postChoice);

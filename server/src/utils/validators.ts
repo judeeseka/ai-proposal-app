@@ -119,6 +119,13 @@ export const listProposalsSchema = noInputSchema.extend({
     .strict(),
 });
 
+export const getProposalSchema = idSchema.extend({
+  query: z
+    .object({ version: z.string().regex(/^[1-9]\d{0,5}$/, "That version isn't valid.").transform(Number).optional() })
+    .strict(),
+});
+
+export type GetProposalRequest = z.infer<typeof getProposalSchema>;
 export type CreateProposalRequest = z.infer<typeof createProposalSchema>;
 export type UpdateIntakeRequest = z.infer<typeof updateIntakeSchema>;
 export type ListProposalsRequest = z.infer<typeof listProposalsSchema>;
@@ -196,4 +203,23 @@ export const updateSectionSchema = noInputSchema.extend({
   params: sectionParams,
   body: z.object({ content: plainText("A section", 6000).min(1, "A section can't be empty."), revision }).strict(),
 });
+export const regenerateSectionSchema = noInputSchema.extend({
+  params: sectionParams,
+  body: z
+    .object({
+      instruction: plainText("An instruction", 1000)
+        .transform((value) => value || null)
+        .default(null),
+    })
+    .strict(),
+});
+
+/** Ends the comparison between a section's current and regenerated text. */
+export const chooseTextSchema = noInputSchema.extend({
+  params: sectionParams,
+  body: z.object({ choice: z.enum(["keep", "discard"], "Choose which text to keep."), revision }).strict(),
+});
+
 export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;
+export type RegenerateSectionRequest = z.infer<typeof regenerateSectionSchema>;
+export type ChooseTextRequest = z.infer<typeof chooseTextSchema>;

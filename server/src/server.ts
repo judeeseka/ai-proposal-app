@@ -1,7 +1,7 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { closeDb, verifyDbConnection } from "./db/index.js";
-import { stopGenerations } from "./services/generation-service.js";
+import { stopGenerations } from "./services/generation-runner.js";
 import { describeError } from "./utils/errors/app-error.js";
 import { logger } from "./utils/logger.js";
 

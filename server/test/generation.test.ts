@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { claude, ClaudeError, type ClaudeReply, type ClaudeRequest } from "../src/config/claude.js";
 import { activityLogs, generationLogs, generationRuns } from "../src/db/schema.js";
-import { generationsSettled } from "../src/services/generation-service.js";
+import { generationsSettled } from "../src/services/generation-runner.js";
 import { setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;

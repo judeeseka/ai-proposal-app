@@ -7,4 +7,6 @@ export const limits = {
   linkChecks: 50,
   /** Every run counts, because each one costs money. */
   generationsPerUser: 10,
+  /** One section costs less than a draft, and there are four to work through. */
+  regenerationsPerUser: 30,
 };

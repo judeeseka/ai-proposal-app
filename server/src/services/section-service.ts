@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
 import { type SectionKind, sections } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../utils/errors/http-error.js";
-import type { UpdateSectionRequest } from "../utils/validators.js";
+import type { ChooseTextRequest, UpdateSectionRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { createSectionCheck } from "./draft-checks.js";
@@ -73,3 +73,28 @@ export const updateSection = (
       edited: section.edited || content !== section.content,
     };
   });
+
+/** Keeps the regenerated text or the current one (FR-13). */
+export const chooseText = (
+  user: SessionUser,
+  { id, kind }: ChooseTextRequest["params"],
+  { choice, revision }: ChooseTextRequest["body"],
+) =>
+  changeSection(
+    user,
+    id,
+    { kind, revision },
+    choice === "keep" ? "proposal.candidate_kept" : "proposal.candidate_discarded",
+    async (_tx, section) => {
+      if (section.candidateContent === null) throw new ConflictError("There is no new text to choose.", "no_candidate");
+      return choice === "discard"
+        ? noCandidate
+        : {
+            content: section.candidateContent,
+            warnings: section.candidateWarnings,
+            inputHash: section.candidateInputHash,
+            edited: false,
+            ...noCandidate,
+          };
+    },
+  );

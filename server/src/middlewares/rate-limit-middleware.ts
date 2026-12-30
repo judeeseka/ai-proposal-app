@@ -54,10 +54,9 @@ export const limitLinks = rateLimit({
   keyGenerator: (req) => visitorKey(req) ?? hashToken(bodyText(req, "token")),
 });
 
-/** Runs after requireUser. */
-export const limitGeneration = rateLimit({
-  ...shared,
-  skipSuccessfulRequests: false,
-  limit: limits.generationsPerUser,
-  keyGenerator: (req) => currentUser(req).id,
-});
+/** Counts every request. Runs after requireUser. */
+const limitPerUser = (limit: number) =>
+  rateLimit({ ...shared, skipSuccessfulRequests: false, limit, keyGenerator: (req) => currentUser(req).id });
+
+export const limitGeneration = limitPerUser(limits.generationsPerUser);
+export const limitRegeneration = limitPerUser(limits.regenerationsPerUser);

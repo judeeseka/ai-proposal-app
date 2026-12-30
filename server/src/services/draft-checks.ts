@@ -5,9 +5,12 @@ import { type Draft, type DraftSection, draftSections, gaps, type PromptIntake, 
 export const hasMarker = (text: string) => /\[NEEDS INPUT:[^\]]+\]/.test(text);
 
 /** A missing answer with no marker and no material behind it must be invented, so the draft is unusable (FR-8). */
-export const findUnmarkedGap = (draft: Draft, intake: PromptIntake, material: PromptMaterial[]) =>
+export const findUnmarkedGap = (draft: Partial<Pick<Draft, DraftSection>>, intake: PromptIntake, material: PromptMaterial[]) =>
   material.length === 0
-    ? gaps.find(({ field, section }) => !intake[field] && !hasMarker(draft[section]))?.label
+    ? gaps.find(({ field, section }) => {
+        const text = draft[section];
+        return !intake[field] && text !== undefined && !hasMarker(text);
+      })?.label
     : undefined;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

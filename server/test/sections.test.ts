@@ -95,3 +95,45 @@ describe("editing a section", () => {
     expect((await p.edit("introduction", body)).status).toBe(409);
   });
 });
+
+describe("choosing between texts", () => {
+  const candidate = {
+    candidateContent: "New text",
+    candidateWarnings: [{ code: "price", message: "Check" }],
+    candidateInputHash: "then",
+  };
+
+  it("keeps the new text with its warnings", async () => {
+    const p = await drafted({ ...candidate, edited: true });
+    expect((await p.choose("deliverables", { choice: "keep", revision: 1 })).status).toBe(204);
+    expect(await p.section("deliverables")).toMatchObject({
+      content: "New text",
+      warnings: candidate.candidateWarnings,
+      candidateContent: null,
+      edited: false,
+      outdated: true,
+    });
+    expect((await p.section("introduction")).candidateContent).toBe("New text");
+    expect(await p.logged("proposal.candidate_kept")).toHaveLength(1);
+  });
+
+  it("discards the new text, and blocks editing until then", async () => {
+    const p = await drafted(candidate);
+    expect((await p.edit("deliverables", { content: "x", revision: 1 })).status).toBe(409);
+    expect((await p.choose("deliverables", { choice: "discard", revision: 1 })).status).toBe(204);
+    expect(await p.section("deliverables")).toMatchObject({
+      content: "deliverables for Acme",
+      warnings: [],
+      candidateContent: null,
+    });
+    expect((await p.choose("deliverables", { choice: "keep", revision: 2 })).status).toBe(409);
+  });
+
+  it("refuses a page that is out of date, a colleague and a bad choice", async () => {
+    const colleague = await t.signedIn("salesperson");
+    const p = await drafted({ ...candidate, revision: 3 });
+    expect((await p.choose("deliverables", { choice: "keep", revision: 2 })).status).toBe(409);
+    expect((await p.choose("deliverables", { choice: "keep", revision: 3 }, colleague.cookie)).status).toBe(404);
+    expect((await p.choose("deliverables", { choice: "both", revision: 3 })).status).toBe(400);
+  });
+});
