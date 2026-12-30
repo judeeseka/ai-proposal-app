@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { EmailError, mailer } from "../config/mailer.js";
 import { type Db, db } from "../db/index.js";
 import { emailDeliveries, sessions, users, userTokens } from "../db/schema.js";
 import { describeError } from "../utils/errors/app-error.js";
-import { ConflictError, NotFoundError } from "../utils/errors/http-error.js";
+import { ConflictError, NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
+import { hashRequest } from "../utils/idempotency.js";
 import { logger } from "../utils/logger.js";
 import type { InviteUserRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
@@ -57,6 +58,9 @@ export async function listUsers() {
   return rows.map((row) => ({ ...row, invite: row.status === "invited" ? row.invite : null }));
 }
 
+type Delivery = { status: "pending" | "sent" | "failed"; error?: string | null; errorRef?: string | null };
+type InviteResult = { userId: string; delivery: Delivery };
+
 type PreparedInvite = {
   user: { id: string; name: string; email: string };
   url: string;
@@ -67,6 +71,7 @@ async function prepareInvite(
   tx: Db,
   user: PreparedInvite["user"],
   actor: SessionUser,
+  request: { key: string; hash: string },
 ): Promise<PreparedInvite> {
   const { tokenId, url } = await issueLink(tx, {
     userId: user.id,
@@ -75,7 +80,7 @@ async function prepareInvite(
   });
   const [delivery] = await tx
     .insert(emailDeliveries)
-    .values({ kind: "invite", userTokenId: tokenId, recipient: user.email })
+    .values({ kind: "invite", userTokenId: tokenId, recipient: user.email, idempotencyKey: request.key, requestHash: request.hash })
     .returning({ id: emailDeliveries.id, idempotencyKey: emailDeliveries.idempotencyKey });
   return { user, url, delivery: delivery! };
 }
@@ -118,8 +123,40 @@ async function deliverInvite(actor: SessionUser, invite: PreparedInvite) {
     : { status: result.status, error: result.error, errorRef: result.errorRef };
 }
 
-export async function inviteUser(actor: SessionUser, input: InviteUserRequest["body"]) {
+/**
+ * Call first in the transaction. The lock makes a duplicate wait for the original to commit,
+ * then this returns what the original recorded so nothing is sent twice.
+ */
+async function findEarlierInvite(tx: Db, request: { key: string; hash: string }): Promise<InviteResult | null> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${request.key}, 0))`);
+  const [earlier] = await tx
+    .select({
+      requestHash: emailDeliveries.requestHash,
+      userId: userTokens.userId,
+      status: emailDeliveries.status,
+      error: emailDeliveries.error,
+      errorRef: emailDeliveries.errorRef,
+    })
+    .from(emailDeliveries)
+    .leftJoin(userTokens, eq(userTokens.id, emailDeliveries.userTokenId))
+    .where(eq(emailDeliveries.idempotencyKey, request.key));
+  if (!earlier) return null;
+  if (earlier.requestHash !== request.hash || !earlier.userId) {
+    throw new UnprocessableEntityError("That Idempotency-Key was already used for another request.", "key_reused");
+  }
+  const { userId, status, error, errorRef } = earlier;
+  return { userId, delivery: status === "failed" ? { status, error, errorRef } : { status } };
+}
+
+export async function inviteUser(
+  actor: SessionUser,
+  input: InviteUserRequest["body"],
+  key: string,
+): Promise<InviteResult> {
+  const request = { key, hash: hashRequest([actor.id, "invite", input.name, input.email, input.role]) };
   const invite = await db.transaction(async (tx) => {
+    const earlier = await findEarlierInvite(tx, request);
+    if (earlier) return earlier;
     const [user] = await tx.insert(users).values(input).onConflictDoNothing().returning(publicColumns);
     if (!user) throw new ConflictError("Someone with that email address already has an account.", "email_taken");
     await logActivity(tx, {
@@ -128,13 +165,17 @@ export async function inviteUser(actor: SessionUser, input: InviteUserRequest["b
       targetUserId: user.id,
       details: { role: input.role },
     });
-    return prepareInvite(tx, user, actor);
+    return prepareInvite(tx, user, actor, request);
   });
+  if ("userId" in invite) return invite;
   return { userId: invite.user.id, delivery: await deliverInvite(actor, invite) };
 }
 
-export async function resendInvite(actor: SessionUser, userId: string) {
+export async function resendInvite(actor: SessionUser, userId: string, key: string): Promise<InviteResult> {
+  const request = { key, hash: hashRequest([actor.id, "resend-invite", userId]) };
   const invite = await db.transaction(async (tx) => {
+    const earlier = await findEarlierInvite(tx, request);
+    if (earlier) return earlier;
     const user = await lockUser(tx, userId);
     if (user.status !== "invited") {
       throw new ConflictError("This person doesn't have a pending invite.", "not_invited");
@@ -144,8 +185,9 @@ export async function resendInvite(actor: SessionUser, userId: string) {
       action: "user.invite_reissued",
       targetUserId: userId,
     });
-    return prepareInvite(tx, user, actor);
+    return prepareInvite(tx, user, actor, request);
   });
+  if ("userId" in invite) return invite;
   return { userId, delivery: await deliverInvite(actor, invite) };
 }
 

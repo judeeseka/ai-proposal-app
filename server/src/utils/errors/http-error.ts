@@ -36,6 +36,12 @@ export class PayloadTooLargeError extends AppError {
   }
 }
 
+export class UnprocessableEntityError extends AppError {
+  constructor(message = "That request can't be processed.", code = "unprocessable") {
+    super(422, message, code);
+  }
+}
+
 export class RateLimitError extends AppError {
   constructor(message = "Too many attempts. Please wait 15 minutes and try again.", code = "rate_limited") {
     super(429, message, code);

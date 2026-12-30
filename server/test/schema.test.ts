@@ -84,7 +84,7 @@ describe("constraints", () => {
 
   it("requires an email's link to match its kind", async () => {
     await expect(
-      db.insert(s.emailDeliveries).values({ kind: "invite", recipient: "x@example.com" }),
+      db.insert(s.emailDeliveries).values({ kind: "invite", recipient: "x@example.com", idempotencyKey: crypto.randomUUID() }),
     ).rejects.toEqual(violates("email_deliveries_link_matches_kind"));
   });
 

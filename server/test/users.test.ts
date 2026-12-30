@@ -88,6 +88,53 @@ describe("invites", () => {
   });
 });
 
+describe("idempotency", () => {
+  const body = (name: string) => ({ name, email: `${name}@example.com`, role: "salesperson" });
+  const invite = (input: object, key?: string) => t.post("/api/users", input, approver.cookie, key);
+
+  it("answers a repeated invite without sending it again", async () => {
+    const key = crypto.randomUUID();
+    t.mailer.send.mockClear();
+    const first = await invite(body("repeat"), key);
+    const second = await invite(body("repeat"), key);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(second.body).toEqual(first.body);
+    expect(t.mailer.send).toHaveBeenCalledTimes(1);
+    expect(t.mailer.send.mock.lastCall![0].idempotencyKey).toBe(key);
+  });
+
+  it("sends once when the same request arrives several times together", async () => {
+    const key = crypto.randomUUID();
+    t.mailer.send.mockClear();
+    const answers = await Promise.all([1, 2, 3].map(() => invite(body("together"), key)));
+    expect(answers.map((res) => res.status)).toEqual([201, 201, 201]);
+    expect(new Set(answers.map((res) => res.body.userId)).size).toBe(1);
+    expect(t.mailer.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a resend once per key", async () => {
+    const { userId } = (await invite(body("resend"))).body;
+    const resend = (key: string) => t.post(`/api/users/${userId}/resend-invite`, {}, approver.cookie, key);
+    const key = crypto.randomUUID();
+    t.mailer.send.mockClear();
+    expect((await resend(key)).body).toEqual((await resend(key)).body);
+    expect(t.mailer.send).toHaveBeenCalledTimes(1);
+    await resend(crypto.randomUUID());
+    expect(t.mailer.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a key used for something else, and a missing one", async () => {
+    const key = crypto.randomUUID();
+    await invite(body("original"), key);
+    expect((await invite(body("different"), key)).status).toBe(422);
+    const other = await t.signedIn("approver");
+    expect((await t.post("/api/users", body("original"), other.cookie, key)).status).toBe(422);
+    // Later scenarios need the main approver to be the only active one.
+    await t.post(`/api/users/${other.user.id}/deactivate`, {}, approver.cookie);
+    expect((await invite(body("nokey"), "")).status).toBe(400);
+  });
+});
+
 describe("reset links", () => {
   it("creates one for active users only", async () => {
     const active = await t.createUser("salesperson");

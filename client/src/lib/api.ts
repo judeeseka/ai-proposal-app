@@ -14,7 +14,7 @@ export async function api<T = void>(path: string, body?: object): Promise<T> {
   try {
     response = await fetch(`/api${path}`, {
       method: body ? "POST" : "GET",
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: body ? { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

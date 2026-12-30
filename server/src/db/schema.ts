@@ -249,7 +249,10 @@ export const emailDeliveries = pgTable(
     userTokenId: uuid("user_token_id").references(() => userTokens.id),
     clientLinkId: uuid("client_link_id").references(() => clientLinks.id),
     recipient: text("recipient").notNull(),
-    idempotencyKey: uuid("idempotency_key").notNull().unique().defaultRandom(),
+    /** Sent by the browser, one per attempt. Also passed to Ensend. */
+    idempotencyKey: uuid("idempotency_key").notNull().unique(),
+    /** Detects a key reused for a different request. Null on rows older than this rule. */
+    requestHash: text("request_hash"),
     status: deliveryStatus("status").notNull().default("pending"),
     providerRef: text("provider_ref"),
     error: text("error"),

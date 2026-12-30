@@ -37,11 +37,17 @@ export const setPasswordSchema = noInputSchema.extend({
     .strict(),
 });
 
+/** Required on every request that sends an email. */
+const idempotencyKey = z.uuid("This request needs a valid Idempotency-Key header.");
+
 export const idSchema = noInputSchema.extend({
   params: z.object({ id: z.uuid("That address isn't valid.") }).strict(),
 });
 
+export const resendInviteSchema = idSchema.extend({ idempotencyKey });
+
 export const inviteUserSchema = noInputSchema.extend({
+  idempotencyKey,
   body: z
     .object({
       name: z
@@ -60,4 +66,5 @@ export type LoginRequest = z.infer<typeof loginSchema>;
 export type CheckLinkRequest = z.infer<typeof checkLinkSchema>;
 export type SetPasswordRequest = z.infer<typeof setPasswordSchema>;
 export type IdRequest = z.infer<typeof idSchema>;
+export type ResendInviteRequest = z.infer<typeof resendInviteSchema>;
 export type InviteUserRequest = z.infer<typeof inviteUserSchema>;
