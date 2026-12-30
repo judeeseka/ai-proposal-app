@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sectionKind } from "../db/schema.js";
 
 const empty = z.object({}).strict();
 
@@ -174,3 +175,25 @@ export const generateSchema = idSchema.extend({
   body: z.object({ replace: z.boolean().default(false) }).strict(),
 });
 export type GenerateRequest = z.infer<typeof generateSchema>;
+
+/* Sections */
+
+const sectionParams = z
+  .object({ id: z.uuid("That address isn't valid."), kind: z.enum(sectionKind.enumValues, "That address isn't valid.") })
+  .strict();
+
+/** The revision the person was looking at. */
+const revision = z.int("Reload the page and try again.").positive("Reload the page and try again.");
+
+const plainText = (label: string, max: number) =>
+  z
+    .string(`${label} must be text.`)
+    .refine((value) => !unusable.test(value), `${label} has characters we can't use.`)
+    .trim()
+    .max(max, `${label} can have up to ${max.toLocaleString("en")} characters.`);
+
+export const updateSectionSchema = noInputSchema.extend({
+  params: sectionParams,
+  body: z.object({ content: plainText("A section", 6000).min(1, "A section can't be empty."), revision }).strict(),
+});
+export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;

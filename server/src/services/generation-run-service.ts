@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { generationRuns, type proposalVersions } from "../db/schema.js";
 import { hashRequest } from "../utils/idempotency.js";
@@ -35,7 +35,7 @@ export async function closeStaleRun(tx: Db, versionId: string) {
   return false;
 }
 
-/** The latest run, and the one that wrote the current draft. */
+/** The latest run, and the one that last wrote the whole draft. */
 export async function latestRun(tx: Db, versionId: string) {
   const newest = (...conditions: Parameters<typeof and>) =>
     tx
@@ -44,13 +44,12 @@ export async function latestRun(tx: Db, versionId: string) {
       .where(and(eq(generationRuns.versionId, versionId), ...conditions))
       .orderBy(desc(generationRuns.startedAt))
       .limit(1);
-  const [[run], [draftedFrom]] = await Promise.all([newest(), newest(eq(generationRuns.status, "succeeded"))]);
+  const [[run], [draftedFrom]] = await Promise.all([newest(), newest(eq(generationRuns.status, "succeeded"), isNull(generationRuns.section))]);
   if (!run) return { run: null, draftedFrom: null };
-  const { id, status, error, errorRef, startedAt } = run;
+  const { id, status, section, instruction, error, errorRef, startedAt } = run;
+  const shown = { id, status, section, instruction, error, errorRef, startedAt };
   return {
-    run: isStale(run)
-      ? { id, status: "failed" as const, error: INTERRUPTED, errorRef, startedAt }
-      : { id, status, error, errorRef, startedAt },
+    run: isStale(run) ? { ...shown, status: "failed" as const, error: INTERRUPTED } : shown,
     draftedFrom: draftedFrom ?? null,
   };
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { proposalVersions, supportingFiles } from "../db/schema.js";
+import type { proposalVersions, SectionKind, supportingFiles } from "../db/schema.js";
 
 export type PromptIntake = Pick<
   typeof proposalVersions.$inferSelect,
@@ -52,6 +52,17 @@ export const draftSchema = z.object({
     .max(20),
 });
 export type Draft = z.infer<typeof draftSchema>;
+
+/** Sections as Claude names them, and as the database does. */
+export type DraftSection = Exclude<keyof Draft, "conflicts">;
+export const sectionKinds: Record<DraftSection, SectionKind> = {
+  introduction: "introduction",
+  projectScope: "project_scope",
+  recommendedApproach: "recommended_approach",
+  deliverables: "deliverables",
+};
+export const draftSections = Object.keys(sectionKinds) as DraftSection[];
+export const toDraftSection = (kind: SectionKind) => draftSections.find((name) => sectionKinds[name] === kind)!;
 
 export const relevanceSchema = z.object({
   items: z.array(

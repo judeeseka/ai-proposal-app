@@ -20,6 +20,14 @@ export const listMaterials = (tx: Db, proposalId: string) =>
     .where(eq(supportingFiles.proposalId, proposalId))
     .orderBy(asc(supportingFiles.createdAt), asc(supportingFiles.id));
 
+/** Material in full, in the order Claude is given it. */
+export const loadMaterials = (tx: Db, proposalId: string) =>
+  tx
+    .select()
+    .from(supportingFiles)
+    .where(eq(supportingFiles.proposalId, proposalId))
+    .orderBy(asc(supportingFiles.createdAt), asc(supportingFiles.id));
+
 type Judged = Pick<typeof supportingFiles.$inferSelect, "relevance" | "otherClients" | "kept">;
 
 /** Related material is used without asking, unless it names another client. */

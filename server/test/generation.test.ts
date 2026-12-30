@@ -69,6 +69,8 @@ async function draft(fields: object = {}) {
 const contents = (proposal: { sections: { kind: string; content: string }[] }) =>
   Object.fromEntries(proposal.sections.map((section) => [section.kind, section.content]));
 
+const isOutdated = (proposal: { sections: { outdated: boolean }[] }) => proposal.sections.some((s) => s.outdated);
+
 describe("generating a draft", () => {
   it("saves four sections, logs the call and leaves timeline and pricing alone", async () => {
     ask.mockResolvedValueOnce(reply({ ...text, recommendedApproach: "It costs $9,999." }));
@@ -84,7 +86,7 @@ describe("generating a draft", () => {
     const warned = result.sections.find((section: { kind: string }) => section.kind === "recommended_approach");
     expect(warned.warnings).toEqual([expect.objectContaining({ code: "price" })]);
     expect(result.version).toMatchObject({ proposedTimeline: "6 weeks", estimatedPricing: "$5,000" });
-    expect(result.outdated).toBe(false);
+    expect(isOutdated(result)).toBe(false);
 
     expect(await p.logs()).toEqual([
       expect.objectContaining({
@@ -141,9 +143,9 @@ describe("generating a draft", () => {
     const p = await draft();
     await p.run();
     await t.send("patch", `${p.path}/intake`, owner.cookie, { estimatedPricing: "$7,000" });
-    expect((await p.read()).outdated).toBe(true);
+    expect(isOutdated(await p.read())).toBe(true);
     const result = await p.run({ replace: true });
-    expect([contents(result).introduction, result.outdated]).toEqual(["New, for Acme.", false]);
+    expect([contents(result).introduction, isOutdated(result)]).toEqual(["New, for Acme.", false]);
   });
 
   it("shows why a call failed, without retrying", async () => {
@@ -222,7 +224,7 @@ describe("supporting material", () => {
     expect((await p.logs()).map((log) => log.kind).sort()).toEqual(["draft", "relevance_check"]);
 
     await p.paste("More notes");
-    expect((await p.read()).outdated).toBe(true);
+    expect(isOutdated(await p.read())).toBe(true);
     ask.mockResolvedValueOnce(reply({ items: [label("related")] }));
     await p.run({ replace: true });
     expect(sent(2).material).toHaveLength(1);

@@ -63,7 +63,12 @@ export async function getProposal(user: SessionUser, id: string) {
           .select({
             kind: sections.kind,
             content: sections.content,
+            candidateContent: sections.candidateContent,
+            candidateWarnings: sections.candidateWarnings,
             warnings: sections.warnings,
+            inputHash: sections.inputHash,
+            edited: sections.edited,
+            revision: sections.revision,
             updatedAt: sections.updatedAt,
           })
           .from(sections)
@@ -71,18 +76,21 @@ export async function getProposal(user: SessionUser, id: string) {
         latestRun(db, version.id),
       ])
     : [[], { run: null, draftedFrom: null }];
+  const currentHash = version && hashInputs(version, materials);
 
   return {
     ...proposal,
     ownerName: owner!.name,
     canEdit: canEdit(user, proposal) && version?.status === "draft",
     version: version ?? null,
-    sections: draft,
+    sections: draft.map(({ inputHash, ...section }) => ({
+      ...section,
+      /** The intake or material changed after this text was written or last saved. */
+      outdated: inputHash !== null && inputHash !== currentHash,
+    })),
     materials,
     run: runs.run,
     conflicts: runs.draftedFrom?.conflicts ?? [],
-    /** The intake or material changed after the draft was written. */
-    outdated: !!version && !!runs.draftedFrom && runs.draftedFrom.inputHash !== hashInputs(version, materials),
   };
 }
 

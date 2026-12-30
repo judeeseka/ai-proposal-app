@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { getProposalById, getProposals, patchIntake, postProposal } from "../controllers/proposal-controller.js";
+import { patchSection } from "../controllers/section-controller.js";
 import { readFile } from "../middlewares/file-middleware.js";
 import { limitGeneration } from "../middlewares/rate-limit-middleware.js";
 import { requireUser } from "../middlewares/session-middleware.js";
@@ -15,6 +16,7 @@ import {
   materialSchema,
   pasteMaterialSchema,
   updateIntakeSchema,
+  updateSectionSchema,
   uploadMaterialSchema,
 } from "../utils/validators.js";
 
@@ -33,3 +35,4 @@ proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMateria
 proposalRoutes.patch("/:id/materials/:materialId", validate(decideMaterialSchema), patchMaterial);
 proposalRoutes.delete("/:id/materials/:materialId", validate(materialSchema), removeMaterial);
 proposalRoutes.post("/:id/generate", limitGeneration, validate(generateSchema), postGenerate);
+proposalRoutes.patch("/:id/sections/:kind", validate(updateSectionSchema), patchSection);

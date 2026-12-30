@@ -1,0 +1,97 @@
+import { and, eq } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { activityLogs, proposalVersions, type SectionKind, sections } from "../src/db/schema.js";
+import { setup } from "./helpers.js";
+
+let t: Awaited<ReturnType<typeof setup>>;
+let owner: Awaited<ReturnType<typeof t.signedIn>>;
+beforeAll(async () => {
+  t = await setup();
+});
+beforeEach(async () => {
+  owner = await t.signedIn("salesperson");
+});
+
+const intake = {
+  clientName: "Ngozi",
+  companyName: "Acme",
+  dateOfCall: "2026-12-01",
+  salespersonName: "Sam",
+  clientNeedsSummary: "Slow invoicing.",
+  proposedTimeline: "6 weeks",
+  estimatedPricing: "$5,000",
+};
+
+/** A proposal that already has a draft, without calling Claude. */
+async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
+  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
+  const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
+  const kinds: SectionKind[] = ["introduction", "project_scope", "recommended_approach", "deliverables"];
+  await t.db
+    .insert(sections)
+    .values(kinds.map((kind) => ({ versionId: version!.id, kind, content: `${kind} for Acme`, ...values })));
+  const path = `/api/proposals/${id}`;
+  return {
+    id,
+    path,
+    read: async () => (await t.get(path, owner.cookie)).body.proposal,
+    section: async (kind: SectionKind) =>
+      (await t.get(path, owner.cookie)).body.proposal.sections.find((s: { kind: string }) => s.kind === kind),
+    edit: (kind: string, body: object, cookie = owner.cookie) =>
+      t.send("patch", `${path}/sections/${kind}`, cookie, body),
+    choose: (kind: string, body: object, cookie = owner.cookie) =>
+      t.post(`${path}/sections/${kind}/candidate`, body, cookie),
+    setStatus: (status: "approved" | "pending_approval") =>
+      t.db.update(proposalVersions).set({ status }).where(eq(proposalVersions.id, version!.id)),
+    logged: async (action: string) =>
+      t.db.select().from(activityLogs).where(and(eq(activityLogs.proposalId, id), eq(activityLogs.action, action))),
+  };
+}
+
+describe("editing a section", () => {
+  it("changes only that section, checks it again and logs no text", async () => {
+    const p = await drafted({ inputHash: "old", warnings: [{ code: "from_material", message: "Confirm" }] });
+    expect((await p.edit("project_scope", { content: " Now $9,999. ", revision: 1 })).status).toBe(204);
+    const { sections: saved } = await p.read();
+    for (const section of saved) {
+      expect(section).toMatchObject(
+        section.kind === "project_scope"
+          ? { content: "Now $9,999.", edited: true, revision: 2, outdated: false }
+          : { content: `${section.kind} for Acme`, edited: false, revision: 1, outdated: true },
+      );
+    }
+    expect((await p.section("project_scope")).warnings.map((w: { code: string }) => w.code)).toEqual(["price"]);
+    const [entry] = await p.logged("proposal.section_edited");
+    expect(entry).toMatchObject({ actorId: owner.user.id, details: { section: "project_scope" } });
+  });
+
+  it("refuses a page that is out of date", async () => {
+    const p = await drafted();
+    await p.edit("introduction", { content: "First", revision: 1 });
+    expect((await p.edit("introduction", { content: "Second", revision: 1 })).status).toBe(409);
+    expect((await p.section("introduction")).content).toBe("First");
+  });
+
+  it.each([
+    [{ content: " ", revision: 1 }],
+    [{ content: "x".repeat(6001), revision: 1 }],
+    [{ content: "a\u0000", revision: 1 }],
+    [{ content: "x" }],
+  ])("refuses bad input %#", async (body) => {
+    expect((await (await drafted()).edit("introduction", body)).status).toBe(400);
+  });
+
+  it("is for the owner, a known section and a draft", async () => {
+    const [colleague, approver] = await Promise.all([t.signedIn("salesperson"), t.signedIn("approver")]);
+    const p = await drafted();
+    const body = { content: "x", revision: 1 };
+    const statuses = [];
+    for (const cookie of ["", colleague.cookie, approver.cookie]) {
+      statuses.push((await p.edit("introduction", body, cookie)).status);
+    }
+    expect(statuses).toEqual([401, 404, 403]);
+    expect((await p.edit("pricing", body)).status).toBe(400);
+    await p.setStatus("pending_approval");
+    expect((await p.edit("introduction", body)).status).toBe(409);
+  });
+});

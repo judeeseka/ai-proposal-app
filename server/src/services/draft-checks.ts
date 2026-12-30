@@ -1,11 +1,8 @@
 import type { SectionWarning } from "../db/schema.js";
 import { findAmounts, findDates, findDurations, findPrices, sameDate } from "../utils/find-figures.js";
-import { type Draft, gaps, type PromptIntake, type PromptMaterial } from "./generation-prompts.js";
+import { type Draft, type DraftSection, draftSections, gaps, type PromptIntake, type PromptMaterial } from "./generation-prompts.js";
 
-export type DraftSection = Exclude<keyof Draft, "conflicts">;
-const sectionNames: DraftSection[] = ["introduction", "projectScope", "recommendedApproach", "deliverables"];
-
-const hasMarker = (text: string) => /\[NEEDS INPUT:[^\]]+\]/.test(text);
+export const hasMarker = (text: string) => /\[NEEDS INPUT:[^\]]+\]/.test(text);
 
 /** A missing answer with no marker and no material behind it must be invented, so the draft is unusable (FR-8). */
 export const findUnmarkedGap = (draft: Draft, intake: PromptIntake, material: PromptMaterial[]) =>
@@ -24,8 +21,11 @@ const withoutSuffix = (company: string) =>
 
 const unique = (items: string[]) => [...new Set(items)];
 
-/** Things a person should check. None of them stops the draft from being saved (FR-10b). */
-export function findWarnings(draft: Draft, intake: PromptIntake, material: PromptMaterial[]) {
+/**
+ * Returns a check for one section's text. It finds things a person should look at, and none of
+ * them stops the text from being saved (FR-10b).
+ */
+export function createSectionCheck(intake: PromptIntake, material: PromptMaterial[]) {
   const source = [...Object.values(intake).filter((value) => typeof value === "string"), ...material.map((m) => m.extractedText)].join("\n");
   const amounts = findAmounts(source);
   const durations = new Set(findDurations(source).flatMap((found) => found.value));
@@ -34,8 +34,7 @@ export function findWarnings(draft: Draft, intake: PromptIntake, material: Promp
   const client = `${intake.companyName} ${intake.clientName}`;
   const otherClients = unique(material.flatMap((item) => item.otherClients ?? [])).filter((name) => !mentions(client, name));
 
-  const check = (section: DraftSection): SectionWarning[] => {
-    const text = draft[section];
+  return (section: DraftSection, text: string): SectionWarning[] => {
     const warnings: SectionWarning[] = [];
     const warn = (code: string, found: string[], message: (list: string) => string) => {
       if (found.length > 0) warnings.push({ code, message: message(unique(found).join(", ")) });
@@ -71,12 +70,18 @@ export function findWarnings(draft: Draft, intake: PromptIntake, material: Promp
       if (gap.section === section && !intake[gap.field] && !hasMarker(text)) {
         warnings.push({
           code: "from_material",
-          message: `The intake form has no ${gap.label}, so this relies on supporting material. Please confirm it.`,
+          message: `The intake form has no ${gap.label}, so this text came from somewhere else. Please confirm it.`,
         });
       }
     }
     return warnings;
   };
+}
 
-  return Object.fromEntries(sectionNames.map((name) => [name, check(name)])) as Record<DraftSection, SectionWarning[]>;
+export function findWarnings(draft: Draft, intake: PromptIntake, material: PromptMaterial[]) {
+  const check = createSectionCheck(intake, material);
+  return Object.fromEntries(draftSections.map((name) => [name, check(name, draft[name])])) as Record<
+    DraftSection,
+    SectionWarning[]
+  >;
 }

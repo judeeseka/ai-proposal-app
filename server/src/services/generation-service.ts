@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { claude, ClaudeError } from "../config/claude.js";
 import { type Db, db } from "../db/index.js";
 import {
@@ -7,7 +7,6 @@ import {
   generationLogs,
   generationRuns,
   proposalVersions,
-  sectionKind,
   sections,
   supportingFiles,
 } from "../db/schema.js";
@@ -17,18 +16,21 @@ import { logger } from "../utils/logger.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude, type CallResult } from "./claude-service.js";
-import { type DraftSection, findUnmarkedGap, findWarnings } from "./draft-checks.js";
+import { findUnmarkedGap, findWarnings } from "./draft-checks.js";
 import {
   type Draft,
   draftPrompt,
   draftSchema,
+  draftSections,
   materialRef,
   relevancePrompt,
   relevanceSchema,
+  sectionKinds,
 } from "./generation-prompts.js";
 import { hashInputs, INTERRUPTED } from "./generation-run-service.js";
-import { isUsed, needsDecision } from "./material-queries.js";
+import { isUsed, loadMaterials, needsDecision } from "./material-queries.js";
 import { lockDraft, touchProposal } from "./proposal-service.js";
+import { noCandidate } from "./section-service.js";
 
 /** Covers a whole run, including the relevance check and any retry. */
 const RUN_TIMEOUT_MS = 90_000;
@@ -45,13 +47,6 @@ const required = {
   salespersonName: "salesperson name",
   clientNeedsSummary: "client needs",
 } as const;
-
-const kinds: Record<DraftSection, (typeof sectionKind.enumValues)[number]> = {
-  introduction: "introduction",
-  projectScope: "project_scope",
-  recommendedApproach: "recommended_approach",
-  deliverables: "deliverables",
-};
 
 const active = new Set<Promise<void>>();
 const shutdown = new AbortController();
@@ -78,11 +73,7 @@ export async function startGeneration(user: SessionUser, proposalId: string, rep
     if (existing > 0 && !replace) {
       throw new ConflictError("This proposal already has a draft. Confirm that you want to replace it.", "has_draft");
     }
-    const materials = await tx
-      .select()
-      .from(supportingFiles)
-      .where(eq(supportingFiles.proposalId, proposalId))
-      .orderBy(asc(supportingFiles.createdAt), asc(supportingFiles.id));
+    const materials = await loadMaterials(tx, proposalId);
     const [row] = await tx
       .insert(generationRuns)
       .values({ proposalId, versionId: version.id, userId: user.id, startedAt: new Date() })
@@ -167,14 +158,16 @@ async function saveDraft(run: Run, draft: Draft, materials: Material[]) {
   const used = materials.filter(isUsed);
   const conflicts = draft.conflicts.map((conflict) => ({ ...conflict, source: nameSource(conflict.source, used) }));
   const warnings = findWarnings(draft, run.version, used);
-  const rows = (Object.keys(kinds) as DraftSection[]).map((name) => ({
+  const inputHash = hashInputs(run.version, materials);
+  const rows = draftSections.map((name) => ({
     versionId: run.version.id,
-    kind: kinds[name],
+    kind: sectionKinds[name],
+    inputHash,
     content: draft[name],
     warnings: warnings[name],
   }));
   await db.transaction(async (tx) => {
-    await finishRun(tx, run, { status: "succeeded", conflicts, inputHash: hashInputs(run.version, materials) });
+    await finishRun(tx, run, { status: "succeeded", conflicts, inputHash });
     await tx
       .insert(sections)
       .values(rows)
@@ -183,7 +176,10 @@ async function saveDraft(run: Run, draft: Draft, materials: Material[]) {
         set: {
           content: sql`excluded.content`,
           warnings: sql`excluded.warnings`,
-          candidateContent: null,
+          inputHash: sql`excluded.input_hash`,
+          edited: false,
+          revision: sql`${sections.revision} + 1`,
+          ...noCandidate,
           updatedAt: new Date(),
         },
       });
