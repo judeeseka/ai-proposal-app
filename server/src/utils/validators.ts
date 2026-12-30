@@ -46,6 +46,7 @@ export const idSchema = noInputSchema.extend({
 });
 
 export const resendInviteSchema = idSchema.extend({ idempotencyKey });
+export const sendProposalSchema = idSchema.extend({ idempotencyKey });
 
 export const inviteUserSchema = noInputSchema.extend({
   idempotencyKey,
@@ -68,6 +69,7 @@ export type CheckLinkRequest = z.infer<typeof checkLinkSchema>;
 export type SetPasswordRequest = z.infer<typeof setPasswordSchema>;
 export type IdRequest = z.infer<typeof idSchema>;
 export type ResendInviteRequest = z.infer<typeof resendInviteSchema>;
+export type SendProposalRequest = z.infer<typeof sendProposalSchema>;
 export type InviteUserRequest = z.infer<typeof inviteUserSchema>;
 
 /* Proposals */

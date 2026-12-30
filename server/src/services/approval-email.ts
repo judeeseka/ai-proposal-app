@@ -3,7 +3,7 @@ import { escapeHtml } from "../utils/escape-html.js";
 type Common = { name: string; companyName: string | null; url: string };
 
 /** Names are free text. A line break doesn't belong in a subject. */
-const oneLine = (value: string | null) => (value ?? "a client").replace(/\s+/g, " ").trim();
+export const oneLine = (value: string | null) => (value ?? "a client").replace(/\s+/g, " ").trim();
 
 function email(subject: string, { name, url }: Common, sentence: string, linkText: string) {
   const link = escapeHtml(url);

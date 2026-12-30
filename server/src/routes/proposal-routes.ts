@@ -4,6 +4,7 @@ import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { getPdf, getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
 import { patchSection, postChoice, postRegenerate } from "../controllers/section-controller.js";
+import { postRevokeLink, postSend } from "../controllers/send-controller.js";
 import { readFile } from "../middlewares/file-middleware.js";
 import { limitGeneration, limitPdf, limitRegeneration } from "../middlewares/rate-limit-middleware.js";
 import { requireUser } from "../middlewares/session-middleware.js";
@@ -20,6 +21,7 @@ import {
   materialSchema,
   pasteMaterialSchema,
   regenerateSectionSchema,
+  sendProposalSchema,
   updateIntakeSchema,
   updateSectionSchema,
   uploadMaterialSchema,
@@ -40,6 +42,8 @@ proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
 proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
 proposalRoutes.post("/:id/submit", validate(idSchema), postSubmit);
 proposalRoutes.post("/:id/decision", validate(decideApprovalSchema), postDecision);
+proposalRoutes.post("/:id/send", validate(sendProposalSchema), postSend);
+proposalRoutes.post("/:id/link/revoke", validate(idSchema), postRevokeLink);
 proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMaterial);
 proposalRoutes.patch("/:id/materials/:materialId", validate(decideMaterialSchema), patchMaterial);
 proposalRoutes.delete("/:id/materials/:materialId", validate(materialSchema), removeMaterial);

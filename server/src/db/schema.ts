@@ -26,7 +26,7 @@ const updatedAt = () =>
 export const userRole = pgEnum("user_role", ["salesperson", "approver"]);
 export const userStatus = pgEnum("user_status", ["invited", "active", "deactivated"]);
 export const tokenPurpose = pgEnum("token_purpose", ["invite", "password_reset"]);
-export const emailKind = pgEnum("email_kind", ["invite", "proposal", "approval_request", "approval_decision"]);
+export const emailKind = pgEnum("email_kind", ["invite", "proposal", "approval_request", "approval_decision", "client_response"]);
 export const deliveryStatus = pgEnum("delivery_status", ["pending", "sent", "failed"]);
 export const actorType = pgEnum("actor_type", ["user", "client", "system"]);
 export const outcome = pgEnum("outcome", ["success", "failure"]);
@@ -283,11 +283,11 @@ export const emailDeliveries = pgTable(
     index("email_deliveries_user_token_id_idx").on(t.userTokenId),
     index("email_deliveries_client_link_id_idx").on(t.clientLinkId),
     uniqueIndex("email_deliveries_one_per_approval").on(t.approvalId, t.kind, t.recipient),
-    // Leaves the approval kinds unnamed: Postgres can't use an enum value in the transaction that adds it.
+    // Compares text, because Postgres can't use an enum value in the transaction that adds it.
     check(
       "email_deliveries_link_matches_kind",
       sql`(${t.kind} = 'invite') = (${t.userTokenId} is not null)
-        and (${t.kind} = 'proposal') = (${t.clientLinkId} is not null)
+        and (${t.kind}::text in ('proposal', 'client_response')) = (${t.clientLinkId} is not null)
         and num_nonnulls(${t.userTokenId}, ${t.clientLinkId}, ${t.approvalId}) = 1`,
     ),
   ],

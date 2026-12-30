@@ -3,6 +3,8 @@ import { env } from "./env.js";
 
 export type Message = {
   to: { name: string; address: string };
+  /** Where replies go, when that isn't the sender. */
+  replyTo?: string;
   subject: string;
   html: string;
   /** Ensend drops a second send that uses the same key. */
@@ -28,7 +30,7 @@ const errorBody = z.object({ message: z.string() });
 
 export function createEnsendMailer({ secret, sender, timeoutMs = 10_000, fetch: send = fetch }: Options): Mailer {
   return {
-    async send({ to, subject, html, idempotencyKey }) {
+    async send({ to, replyTo, subject, html, idempotencyKey }) {
       let response: Response;
       let body: unknown;
       try {
@@ -39,6 +41,7 @@ export function createEnsendMailer({ secret, sender, timeoutMs = 10_000, fetch: 
             subject,
             sender,
             recipients: [to],
+            replyAddress: replyTo,
             message: html,
             options: { idempotencyKey },
           }),

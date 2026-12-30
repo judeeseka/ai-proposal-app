@@ -27,6 +27,12 @@ it("sends the documented request and returns Ensend's reference", async () => {
   });
 });
 
+it("passes on where replies should go", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
+  await mailer(fetch).send({ ...message, replyTo: "sam@example.com" });
+  expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toMatchObject({ replyAddress: "sam@example.com" });
+});
+
 it("reports a refusal, including one that isn't JSON", async () => {
   const refused = mailer(async () => Response.json({ message: "Unknown sender" }, { status: 400 }));
   await expect(refused.send(message)).rejects.toThrow("(400): Unknown sender");

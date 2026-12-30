@@ -19,6 +19,9 @@ export const isEditable = (status: Status) => status === "draft" || status === "
 export const canRevise = (status: Status) =>
   status === "approved" || status === "sent" || status === "declined";
 
+/** Sending again gives the client a new link to the same version. */
+export const canSend = (status: Status) => status === "approved" || status === "sent";
+
 /** Approved, so it reads exactly as a client would see it. */
 export const isFinal = (status: Status) =>
   status === "approved" || status === "sent" || status === "accepted" || status === "declined";

@@ -6,6 +6,7 @@ import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { canRevise } from "./proposal-policy.js";
 import { latestVersion, requireEditable, touchProposal } from "./proposal-service.js";
+import { isSending } from "./send-queries.js";
 
 /** Copies a finished version into a new draft and ends its client links (FR-18). The old version never changes. */
 export async function createVersion(user: SessionUser, proposalId: string) {
@@ -17,6 +18,9 @@ export async function createVersion(user: SessionUser, proposalId: string) {
     if (!previous) throw new NotFoundError();
     if (!canRevise(previous.status)) {
       throw new ConflictError("Only an approved, sent or declined proposal can have a new version.", "not_revisable");
+    }
+    if (await isSending(tx, previous.id)) {
+      throw new ConflictError("This proposal is being sent. Wait a minute, then try again.", "sending");
     }
 
     const [version] = await tx

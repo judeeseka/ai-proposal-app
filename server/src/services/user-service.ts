@@ -1,12 +1,12 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
 import { emailDeliveries, sessions, users, userTokens } from "../db/schema.js";
-import { ConflictError, NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
+import { ConflictError, NotFoundError } from "../utils/errors/http-error.js";
 import { hashRequest } from "../utils/idempotency.js";
 import type { InviteUserRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
-import { deliver } from "./delivery-service.js";
+import { deliver, type Delivery, findEarlierDelivery } from "./delivery-service.js";
 import { inviteEmail } from "./invite-email.js";
 import { cancelOpenLinks, issueLink } from "./link-service.js";
 
@@ -55,7 +55,6 @@ export async function listUsers() {
   return rows.map((row) => ({ ...row, invite: row.status === "invited" ? row.invite : null }));
 }
 
-type Delivery = { status: "pending" | "sent" | "failed"; error?: string | null; errorRef?: string | null };
 type InviteResult = { userId: string; delivery: Delivery };
 
 type PreparedInvite = {
@@ -84,36 +83,23 @@ async function prepareInvite(
 
 /** Runs after the invite is committed. A failed send is recorded and returned, not thrown. */
 const deliverInvite = (actor: SessionUser, { user, url, delivery }: PreparedInvite) =>
-  deliver(actor, {
+  deliver({ type: "user", id: actor.id }, {
     delivery,
     to: { name: user.name, address: user.email },
     ...inviteEmail({ name: user.name, invitedBy: actor.name, url }),
     log: { action: "user.invite_email", targetUserId: user.id },
   });
 
-/**
- * Call first in the transaction. The lock makes a duplicate wait for the original to commit,
- * then this returns what the original recorded so nothing is sent twice.
- */
+/** What an identical earlier request did, if there was one. */
 async function findEarlierInvite(tx: Db, request: { key: string; hash: string }): Promise<InviteResult | null> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${request.key}, 0))`);
-  const [earlier] = await tx
-    .select({
-      requestHash: emailDeliveries.requestHash,
-      userId: userTokens.userId,
-      status: emailDeliveries.status,
-      error: emailDeliveries.error,
-      errorRef: emailDeliveries.errorRef,
-    })
-    .from(emailDeliveries)
-    .leftJoin(userTokens, eq(userTokens.id, emailDeliveries.userTokenId))
-    .where(eq(emailDeliveries.idempotencyKey, request.key));
+  const earlier = await findEarlierDelivery(tx, request);
   if (!earlier) return null;
-  if (earlier.requestHash !== request.hash || !earlier.userId) {
-    throw new UnprocessableEntityError("That Idempotency-Key was already used for another request.", "key_reused");
-  }
-  const { userId, status, error, errorRef } = earlier;
-  return { userId, delivery: status === "failed" ? { status, error, errorRef } : { status } };
+  // The hash matched, so the row belongs to an invite and has a token.
+  const [token] = await tx
+    .select({ userId: userTokens.userId })
+    .from(userTokens)
+    .where(eq(userTokens.id, earlier.userTokenId!));
+  return { userId: token!.userId, delivery: earlier.delivery };
 }
 
 export async function inviteUser(

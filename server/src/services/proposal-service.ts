@@ -1,6 +1,6 @@
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
-import { proposals, proposalVersions, sections, supportingFiles, users } from "../db/schema.js";
+import { clientLinks, emailDeliveries, proposals, proposalVersions, sections, supportingFiles, users } from "../db/schema.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../utils/errors/http-error.js";
 import type { Intake, ListProposalsRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
@@ -9,7 +9,8 @@ import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
 import { nextSteps } from "./proposal-document.js";
-import { canApprove, canEdit, canRevise, canView, isEditable, isFinal } from "./proposal-policy.js";
+import { canApprove, canEdit, canRevise, canSend, canView, isEditable, isFinal } from "./proposal-policy.js";
+import { getDelivery, sendCutoff } from "./send-queries.js";
 import { findBlockers } from "./submission-checks.js";
 
 const PAGE_SIZE = 20;
@@ -69,7 +70,7 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
   const version = versionNumber ? versions.find((item) => item.versionNumber === versionNumber) : versions[0];
   if (versionNumber && !version) throw new NotFoundError();
   const isLatest = version === versions[0];
-  const [draft, runs, approvals, approvers] = version
+  const [draft, runs, approvals, approvers, delivery] = version
     ? await Promise.all([
         db
           .select({
@@ -88,8 +89,9 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
         latestRun(db, version.id),
         listApprovals(db, version.id),
         findApprovers(db, proposal, version),
+        getDelivery(db, version.id),
       ])
-    : [[], { run: null, draftedFrom: null }, [], []];
+    : [[], { run: null, draftedFrom: null }, [], [], null];
   const editable = canEdit(user, proposal) && isLatest && !!version && isEditable(version.status);
   const currentHash = version && hashInputs(version, materials);
 
@@ -100,6 +102,8 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
     canRevise: canEdit(user, proposal) && isLatest && !!version && canRevise(version.status),
     canApprove:
       isLatest && version?.status === "pending_approval" && canApprove(user, proposal, version),
+    canSend: canEdit(user, proposal) && isLatest && !!version && canSend(version.status),
+    delivery,
     hasPdf: !!version && isFinal(version.status),
     /** Fixed wording that ends the document, so an approver reads all of it. */
     nextSteps: nextSteps(version?.salespersonName ?? null),
@@ -126,6 +130,7 @@ export async function listProposals(user: SessionUser, { cursor, status }: ListP
   const latest = db
     .selectDistinctOn([proposalVersions.proposalId], {
       proposalId: proposalVersions.proposalId,
+      versionId: proposalVersions.id,
       status: proposalVersions.status,
       companyName: proposalVersions.companyName,
       clientName: proposalVersions.clientName,
@@ -134,6 +139,17 @@ export async function listProposals(user: SessionUser, { cursor, status }: ListP
     .from(proposalVersions)
     .orderBy(proposalVersions.proposalId, desc(proposalVersions.versionNumber))
     .as("latest");
+  const lastSend = db
+    .selectDistinctOn([clientLinks.versionId], {
+      versionId: clientLinks.versionId,
+      status: emailDeliveries.status,
+      createdAt: emailDeliveries.createdAt,
+    })
+    .from(emailDeliveries)
+    .innerJoin(clientLinks, eq(clientLinks.id, emailDeliveries.clientLinkId))
+    .where(eq(emailDeliveries.kind, "proposal"))
+    .orderBy(clientLinks.versionId, desc(emailDeliveries.createdAt))
+    .as("last_send");
   const rows = await db
     .select({
       id: proposals.id,
@@ -141,12 +157,18 @@ export async function listProposals(user: SessionUser, { cursor, status }: ListP
       clientName: latest.clientName,
       status: latest.status,
       estimatedPricing: latest.estimatedPricing,
+      /** Approved but not sent, because the last attempt failed or was interrupted. */
+      sendFailed: sql<boolean>`${latest.status} = 'approved' and coalesce(${or(
+        eq(lastSend.status, "failed"),
+        and(eq(lastSend.status, "pending"), lt(lastSend.createdAt, sendCutoff())),
+      )}, false)`,
       ownerName: users.name,
       updatedAt: proposals.updatedAt,
     })
     .from(proposals)
     .innerJoin(latest, eq(latest.proposalId, proposals.id))
     .innerJoin(users, eq(users.id, proposals.ownerId))
+    .leftJoin(lastSend, eq(lastSend.versionId, latest.versionId))
     .where(
       and(
         user.role === "approver" ? undefined : eq(proposals.ownerId, user.id),
