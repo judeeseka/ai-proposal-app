@@ -5,18 +5,20 @@ import {
   chooseText,
   createProposal,
   createVersion,
+  decideApproval,
   decideMaterial,
   deleteMaterial,
   generateDraft,
   pasteMaterial,
   regenerateSection,
+  submitProposal,
   updateIntake,
   updateSection,
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { SectionKind } from "../types";
-import type { IntakeForm } from "../utils";
+import type { Decision, SectionKind } from "../types";
+import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
 function useRefreshProposals() {
@@ -94,6 +96,26 @@ export function useChooseText(id: string, kind: SectionKind) {
   return useMutation({
     mutationFn: ({ choice, revision }: { choice: "keep" | "discard"; revision: number }) =>
       chooseText(id, kind, choice, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useSubmitProposal(id: string) {
+  return useMutation({
+    mutationFn: () => submitProposal(id),
+    onSuccess: (notifications) => reportNotifications("Submitted for approval.", notifications),
+    // The refresh can replace the panel, so a toast carries the reason.
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useDecideApproval(id: string, approvalId: string) {
+  return useMutation({
+    mutationFn: (answer: { decision: Decision; comment: string }) => decideApproval(id, { approvalId, ...answer }),
+    onSuccess: (notifications, { decision }) =>
+      reportNotifications(decision === "approved" ? "Proposal approved." : "Returned for changes.", notifications),
     onError: toastError,
     onSettled: useRefreshProposals(),
   });

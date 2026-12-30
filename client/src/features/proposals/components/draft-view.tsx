@@ -22,7 +22,12 @@ type Props = {
   renderSection?: (section: Section) => ReactNode;
 };
 
-const readOnly = ({ content, warnings }: Section) => <SectionText content={content} warnings={warnings} />;
+const readOnly = ({ content, warnings, outdated }: Section) => (
+  <>
+    {outdated && <Notice>The intake or material changed after this was written.</Notice>}
+    <SectionText content={content} warnings={warnings} />
+  </>
+);
 
 /** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
 export function DraftView({ proposal: { version, sections, conflicts }, renderSection = readOnly }: Props) {

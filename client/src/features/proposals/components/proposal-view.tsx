@@ -7,11 +7,14 @@ import { PageHeading } from "@/components/common/page-heading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { handleApiError } from "@/lib/handle-api-error";
 import { proposalQueries } from "../api/queries/proposals";
+import { ApprovalHistory } from "./approval-history";
 import { DraftView } from "./draft-view";
 import { IntakeSummary } from "./intake-summary";
 import { MaterialList } from "./material-list";
 import { ProposalEditor } from "./proposal-editor";
 import { ProposalStatus } from "./proposal-status";
+import { ReturnedNotice } from "./returned-notice";
+import { ReviewPanel } from "./review-panel";
 import { VersionBar } from "./version-bar";
 
 export function ProposalView({ id }: { id: string }) {
@@ -42,6 +45,7 @@ export function ProposalView({ id }: { id: string }) {
   }
 
   const { companyName, clientName, status } = proposal.version;
+  const submission = proposal.approvals[0];
   return (
     <>
       <PageHeading
@@ -50,6 +54,7 @@ export function ProposalView({ id }: { id: string }) {
         actions={<ProposalStatus status={status} />}
       />
       <VersionBar proposal={proposal} />
+      {status === "changes_requested" && submission && <ReturnedNotice approval={submission} />}
       {proposal.canEdit ? (
         <ProposalEditor key={proposal.version.versionNumber} proposal={proposal} />
       ) : (
@@ -59,9 +64,16 @@ export function ProposalView({ id }: { id: string }) {
             {/* Material belongs to the proposal, so it says nothing about an older version. */}
             {proposal.isLatest && <MaterialList proposal={proposal} />}
           </div>
-          <DraftView proposal={proposal} />
+          <div className="grid min-w-0 gap-6">
+            <DraftView proposal={proposal} />
+            {/* After the draft, so it's read first. A new submission starts a new form. */}
+            {proposal.canApprove && submission && (
+              <ReviewPanel key={submission.id} proposalId={id} approvalId={submission.id} />
+            )}
+          </div>
         </div>
       )}
+      <ApprovalHistory proposal={proposal} />
     </>
   );
 }

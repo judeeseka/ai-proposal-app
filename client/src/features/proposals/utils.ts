@@ -1,14 +1,15 @@
+import { toast } from "sonner";
 import { z } from "zod";
-import type { Intake, Material, Proposal, SectionKind } from "./types";
+import type { Intake, Material, Notifications, Section, SectionKind } from "./types";
 
 /** When a field must be filled in. It never blocks saving a draft (FR-4). */
-type Need = "generate" | "flagged" | "submit" | "send";
+type Need = "generate" | "flagged" | "submit" | "address";
 
 type Field = { name: keyof Intake; label: string; type: "text" | "email" | "date" | "area"; max: number; need: Need };
 
 export const intakeFields: Field[] = [
   { name: "clientName", label: "Client name", type: "text", max: 200, need: "generate" },
-  { name: "clientEmail", label: "Client email", type: "email", max: 254, need: "send" },
+  { name: "clientEmail", label: "Client email", type: "email", max: 254, need: "address" },
   { name: "companyName", label: "Company name", type: "text", max: 200, need: "generate" },
   { name: "dateOfCall", label: "Date of call", type: "date", max: 10, need: "generate" },
   { name: "salespersonName", label: "Salesperson name", type: "text", max: 200, need: "generate" },
@@ -24,7 +25,7 @@ export const needHints: Record<Need, string> = {
   generate: "Needed to generate a draft.",
   flagged: "If this is empty, the draft marks it as missing.",
   submit: "Shown in the proposal exactly as written. Needed before you submit it for approval.",
-  send: "Needed before you send the proposal.",
+  address: "Where the proposal will be sent. Needed before you submit it for approval.",
 };
 
 export const fieldLabels = Object.fromEntries(intakeFields.map(({ name, label }) => [name, label])) as Record<
@@ -87,17 +88,25 @@ export const instructionFormSchema = z.object({
   instruction: z.string().trim().max(1000, "An instruction can have up to 1,000 characters."),
 });
 
-const hasMarker = (content: string) => /\[NEEDS INPUT:/.test(content);
+export const decisionFormSchema = z.object({
+  comment: z.string().trim().max(2000, "A comment can have up to 2,000 characters."),
+});
 
-/** What must be settled before the proposal can be submitted (FR-14). */
-export function findBlockers({ version, sections }: Pick<Proposal, "version" | "sections">) {
-  const inOrder = sectionOrder.flatMap((kind) => sections.filter((section) => section.kind === kind));
-  return [
-    ...inOrder.flatMap(({ kind, content, candidateContent }) => [
-      ...(hasMarker(content) ? [`${sectionLabels[kind]} is missing information. Look for the highlighted marker.`] : []),
-      ...(candidateContent !== null ? [`${sectionLabels[kind]} has new text. Keep it or keep the current text.`] : []),
-    ]),
-    ...(version.proposedTimeline ? [] : ["Timeline is empty in the intake."]),
-    ...(version.estimatedPricing ? [] : ["Pricing is empty in the intake."]),
-  ];
+/** Things worth a second look that don't stop a submission. */
+export const findConcerns = (sections: Section[]) =>
+  sectionOrder.flatMap((kind) =>
+    sections
+      .filter((section) => section.kind === kind)
+      .flatMap(({ warnings, outdated }) => [
+        ...warnings.map(({ message }) => `${sectionLabels[kind]}: ${message}`),
+        ...(outdated ? [`${sectionLabels[kind]}: the intake or material changed after this was written.`] : []),
+      ]),
+  );
+
+/** The change is saved even when an email fails, so this says both. */
+export function reportNotifications(done: string, { failed, errorRef }: Notifications) {
+  if (failed === 0) return toast.success(done);
+  toast.warning(`${done} ${failed === 1 ? "One email" : `${failed} emails`} didn't send, so tell them yourself.`, {
+    description: errorRef && `Reference: ${errorRef}`,
+  });
 }

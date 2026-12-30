@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Proposal, ProposalPage, SectionKind } from "../types";
+import type { Decision, Notifications, Proposal, ProposalPage, SectionKind } from "../types";
 import type { IntakeForm } from "../utils";
 
 export const listProposals = async (cursor?: string) =>
@@ -51,6 +51,13 @@ export const regenerateSection = async (id: string, kind: SectionKind, instructi
 export const chooseText = async (id: string, kind: SectionKind, choice: "keep" | "discard", revision: number) => {
   await apiClient.post(`/proposals/${id}/sections/${kind}/candidate`, { choice, revision });
 };
+
+export const submitProposal = async (id: string) =>
+  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/submit`)).data.notifications;
+
+/** Names the submission that was read, so a newer one can't be approved unseen. */
+export const decideApproval = async (id: string, body: { approvalId: string; decision: Decision; comment: string }) =>
+  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/decision`, body)).data.notifications;
 
 export const createVersion = async (id: string) =>
   (await apiClient.post<{ versionNumber: number }>(`/proposals/${id}/versions`)).data;

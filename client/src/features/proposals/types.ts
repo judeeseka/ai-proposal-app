@@ -72,6 +72,21 @@ export type Run = {
 
 export type Conflict = { field: keyof Intake; formValue: string; materialValue: string; source: string };
 
+/** One submission and its answer, which is null while it waits. */
+export type Approval = {
+  id: string;
+  submittedBy: string;
+  submittedAt: string;
+  decision: Decision | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  comment: string | null;
+};
+export type Decision = "approved" | "changes_requested";
+
+/** How many people were emailed about a change. The change is saved either way. */
+export type Notifications = { sent: number; failed: number; errorRef: string | null };
+
 export type VersionSummary = { versionNumber: number; status: ProposalStatus; createdAt: string };
 
 export type Proposal = {
@@ -80,6 +95,13 @@ export type Proposal = {
   canEdit: boolean;
   /** The owner can copy this version into a new draft. */
   canRevise: boolean;
+  canApprove: boolean;
+  /** What stops the owner from submitting it (FR-14). */
+  blockers: string[];
+  /** False when nobody else could approve it. */
+  hasApprover: boolean;
+  /** Newest first. */
+  approvals: Approval[];
   isLatest: boolean;
   version: Intake & { status: ProposalStatus; versionNumber: number };
   /** Newest first. */

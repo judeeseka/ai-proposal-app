@@ -23,7 +23,7 @@ export function GeneratePanel({ proposal, starting, saving, error, onGenerate }:
 
   const button = (onClick?: () => void) => (
     <Button
-      variant="dark"
+      variant={hasDraft ? "secondary" : "dark"}
       className="justify-self-start"
       disabled={starting || saving || running || undecided > 0}
       onClick={onClick}

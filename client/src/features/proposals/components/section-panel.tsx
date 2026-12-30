@@ -17,10 +17,12 @@ type Props = {
   disabled: boolean;
   /** Resolves to false if the intake can't be used yet. */
   onBeforeRegenerate: () => Promise<boolean>;
+  /** Submitting locks the page, so the editor has to know about open text. */
+  onEditing: (editing: boolean) => void;
 };
 
 /** One section of the draft, with everything its owner can do to it. */
-export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate }: Props) {
+export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate, onEditing }: Props) {
   const [mode, setMode] = useState<"read" | "edit" | "regenerate">("read");
   const { id, run, materials } = proposal;
   const { kind, content, warnings, outdated } = section;
@@ -28,7 +30,14 @@ export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate }
   const ownRun = run?.section === kind ? run : null;
   const running = ownRun?.status === "running";
   const undecided = materials.some(needsDecision);
-  const close = () => setMode("read");
+  const close = () => {
+    setMode("read");
+    onEditing(false);
+  };
+  const edit = () => {
+    setMode("edit");
+    onEditing(true);
+  };
 
   if (mode === "edit") return <SectionForm proposalId={id} section={section} disabled={disabled} onClose={close} />;
 
@@ -72,7 +81,7 @@ export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate }
       ) : (
         <div className="flex flex-wrap gap-2">
           {section.candidateContent === null && (
-            <Button variant="secondary" disabled={disabled} aria-label={`Edit ${label}`} onClick={() => setMode("edit")}>
+            <Button variant="secondary" disabled={disabled} aria-label={`Edit ${label}`} onClick={edit}>
               <Pencil aria-hidden />
               Edit
             </Button>

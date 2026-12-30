@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Card } from "@/components/common/card";
@@ -8,26 +9,28 @@ import { FormError } from "@/components/common/form-error";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
-import { useGenerateDraft, useUpdateIntake } from "../hooks/use-proposal-mutations";
-import type { Proposal } from "../types";
+import { useGenerateDraft, useSubmitProposal, useUpdateIntake } from "../hooks/use-proposal-mutations";
+import type { Proposal, SectionKind } from "../types";
 import { type IntakeForm, intakeFields, intakeFormSchema, toForm } from "../utils";
-import { BlockerList } from "./blocker-list";
 import { DraftView } from "./draft-view";
 import { GeneratePanel } from "./generate-panel";
 import { IntakeFields } from "./intake-fields";
 import { MaterialList } from "./material-list";
 import { SectionPanel } from "./section-panel";
+import { SubmitPanel } from "./submit-panel";
 
 export function ProposalEditor({ proposal }: { proposal: Proposal }) {
   const save = useUpdateIntake(proposal.id);
   const generate = useGenerateDraft(proposal.id);
+  const submitForApproval = useSubmitProposal(proposal.id);
+  const [editing, setEditing] = useState<SectionKind[]>([]);
   const form = useForm<IntakeForm>({
     resolver: zodResolver(intakeFormSchema),
     defaultValues: toForm(proposal.version),
   });
   const { isDirty } = form.formState;
   useLeaveWarning(isDirty);
-  const locked = proposal.run?.status === "running" || generate.isPending;
+  const locked = proposal.run?.status === "running" || generate.isPending || submitForApproval.isPending;
 
   /** Marks the values as saved, keeping anything typed since. */
   const saveIntake = (values: IntakeForm) =>
@@ -88,7 +91,13 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
           error={generate.error}
           onGenerate={start}
         />
-        <BlockerList proposal={proposal} />
+        <SubmitPanel
+          proposal={proposal}
+          disabled={locked || save.isPending}
+          unsaved={isDirty || editing.length > 0}
+          submitting={submitForApproval.isPending}
+          onSubmit={() => submitForApproval.mutate()}
+        />
         <DraftView
           proposal={proposal}
           renderSection={(section) => (
@@ -97,6 +106,9 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
               section={section}
               disabled={locked || save.isPending}
               onBeforeRegenerate={prepareIntake}
+              onEditing={(open) =>
+                setEditing((kinds) => [...kinds.filter((kind) => kind !== section.kind), ...(open ? [section.kind] : [])])
+              }
             />
           )}
         />
