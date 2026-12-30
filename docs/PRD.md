@@ -1,0 +1,195 @@
+# PRD: AI Proposal Generation App
+
+Prepared by Jhay · 30 December 2026 · Draft
+
+## 1. Overview
+
+**Problem.** After discovery calls, the sales team writes custom proposals by pulling from notes, old proposals, templates and internal context. It takes too long, and quality depends heavily on who writes it.
+
+**Solution.** A small web application that turns client and project inputs into a proposal drafted by Claude. A salesperson reviews and revises it, an internal approver signs it off, the client receives it and accepts or declines, and every step is logged.
+
+## 2. Goals and success measures
+
+The targets below are proposed starting points.
+
+| Goal               | Measure                                                              |
+| ------------------ | -------------------------------------------------------------------- |
+| Faster proposals   | From completed intake to submission for approval in under 20 minutes |
+| Consistent quality | Every proposal follows the same section structure                    |
+| Human control      | No proposal reaches a client without internal approval               |
+| Traceability       | Every proposal has a status and a history                            |
+
+## 3. Users and roles
+
+| Role                          | Can do                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| Salesperson                   | Create, generate, edit and submit their own proposals; send approved ones; track status      |
+| Approver (e.g. sales manager) | Do the above, view all proposals, approve or return submissions, invite and deactivate users |
+| Client                        | View a sent proposal through a secure link, then accept or decline. No account               |
+
+An approver cannot approve a proposal they wrote.
+
+## 4. Scope
+
+**In scope:** sign-in, intake form, supporting material, Claude generation, section editing and regeneration, internal approval, final document, email delivery, client response, logging and failure handling.
+
+**Out of scope for now:** e-signatures, payments, analytics, a template editor, CRM integration and real-time co-editing.
+
+## 5. User flow
+
+1. The salesperson signs in and fills in the intake form, optionally adding supporting material.
+2. The app flags missing information, and Claude generates a draft.
+3. The salesperson edits or regenerates sections and resolves every flagged gap.
+4. They submit it. The approver approves it or returns it with comments.
+5. The salesperson sends the approved proposal by email.
+6. The client opens the link and accepts or declines, with an optional reason.
+7. The salesperson sees the outcome.
+
+## 6. Functional requirements
+
+### 6.1 Accounts
+
+- FR-1: Users sign in with email and password, and can log out.
+- FR-2: Accounts are created by invite. There is no open sign-up. The first approver is seeded at deployment.
+- FR-3: The server enforces role and ownership checks on every request.
+
+### 6.2 Intake
+
+| Field                    | Key                    | Required to generate   |
+| ------------------------ | ---------------------- | ---------------------- |
+| Client name              | `client_name`          | Yes                    |
+| Client email             | `client_email`         | No, required to send   |
+| Company name             | `company_name`         | Yes                    |
+| Date of call             | `date_of_call`         | Yes                    |
+| Salesperson name         | `salesperson_name`     | Yes, prefilled         |
+| Client needs             | `client_needs_summary` | Yes                    |
+| Project scope            | `project_scope`        | No, flagged if missing |
+| Goals and objectives     | `goals_and_objectives` | No, flagged if missing |
+| Services or deliverables | `recommended_services` | No, flagged if missing |
+| Timeline                 | `proposed_timeline`    | No, required to submit |
+| Pricing                  | `estimated_pricing`    | No, required to submit |
+
+- FR-4: Salespeople can save an incomplete intake as a draft.
+- FR-5: They can paste text or upload supporting material (TXT, MD or PDF, up to 5 MB each).
+- FR-5a: Files with no extractable text, such as scanned PDFs, are rejected with a clear message.
+- FR-5b: Before generation, Claude labels each item related, partly related or unrelated to the client and project, gives a reason and flags other client names. The salesperson keeps or removes flagged items.
+
+### 6.3 Generation
+
+- FR-6: Claude generates the introduction, project scope, recommended approach and deliverables.
+- FR-7: Timeline and pricing come directly from the intake. Claude never creates or changes them.
+- FR-8: Missing information appears as a visible `[NEEDS INPUT: …]` marker, not an assumption.
+- FR-9: Supporting material is used where relevant and treated as reference information, never as commands. If it conflicts with the intake form, the form wins and the conflict is flagged.
+- FR-10: A failed generation keeps the inputs and offers a retry.
+- FR-10a: Claude returns JSON matching a defined schema. The server checks the stop reason, then validates the schema, section lengths and empty sections.
+- FR-10b: The app flags prices or dates that are not in the inputs, a wrong company name and leftover template placeholders.
+- FR-10c: Invalid output is retried once. If it fails again, the error is shown and existing content is kept.
+
+### 6.4 Review and editing
+
+- FR-11: Each section can be edited by hand.
+- FR-12: Any generated section can be regenerated with an optional instruction. Other sections stay unchanged.
+- FR-13: The salesperson can compare the new text with the old and keep either.
+- FR-14: Submission is blocked while any gap marker, timeline or price is missing.
+
+### 6.5 Approval
+
+- FR-15: A submitted proposal is locked for editing.
+- FR-16: The approver approves it, or requests changes with a required comment.
+- FR-17: Only an approved version can be sent.
+- FR-18: Editing an approved or sent proposal creates a new version that needs approval again and revokes any old client link.
+
+### 6.6 Final document and delivery
+
+- FR-19: The final proposal is a read-only web page with a PDF download, following the proposal template.
+- FR-20: The email has the subject `Proposal for {{company_name}}` and follows the client email template, including the link and salesperson name.
+- FR-21: The client link holds a long random token, expires after 7 days and can be revoked.
+- FR-22: The client accepts or declines with a button and confirmation. Opening the link alone never records a decision. Only one decision is accepted per version.
+- FR-23: Repeated clicks or retries do not send duplicate emails.
+
+### 6.7 Tracking and logging
+
+- FR-24: A dashboard lists proposals with client, company, owner, status and last update, with status filtering.
+- FR-25: An activity log records who did what, to which version and when, including failures.
+- FR-26: A generation log records every Claude call, including regenerations and relevance checks: proposal, version, section, user, model, input, output and cache tokens, stop reason, status, duration and time.
+
+## 7. Proposal structure
+
+1. Title, preparer and date of call
+2. Introduction: needs and goals
+3. Proposed solution: project scope and recommended approach
+4. Deliverables
+5. Timeline
+6. Pricing
+7. Next steps and sign-off from Koya Talent
+
+## 8. Status lifecycle
+
+| Status            | Moves to                      | Triggered by                      |
+| ----------------- | ----------------------------- | --------------------------------- |
+| Draft             | Pending approval              | Salesperson submits               |
+| Pending approval  | Approved or Changes requested | Approver                          |
+| Changes requested | Pending approval              | Salesperson revises and resubmits |
+| Approved          | Sent                          | Email service accepts the message |
+| Sent              | Accepted or Declined          | Client                            |
+
+An expired link is shown on a Sent proposal, and the salesperson can issue a new one for the same approved version. A failed send leaves the proposal Approved, marked **Send failed**, with a retry. The server rejects any other transition, apart from the new-version rule in FR-18.
+
+## 9. Failure handling
+
+| Failure                                      | Expected behaviour                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------- |
+| Claude timeout, rate limit or invalid output | Show the reason, keep existing content, allow retry                           |
+| PDF creation                                 | Keep the approval, show the error, allow retry                                |
+| Approval action                              | Leave the status unchanged and show the error                                 |
+| Email delivery                               | Mark Send failed, record the reason, allow retry                              |
+| Logging                                      | Save status and log in one transaction, so neither is saved without the other |
+
+Every error is logged on the server with a reference ID that the user also sees.
+
+## 10. Non-functional requirements
+
+- **Security:** HTTPS, hashed passwords, secure HTTP-only session cookies, input validation, sanitised output and rate limits on sign-in, generation and client links.
+- **Secrets:** API keys stay on the server, never in the React app.
+- **Performance:** pages load within 2 seconds; generation shows progress and times out after 90 seconds.
+- **Reliability:** error monitoring.
+- **Usability:** works on mobile and desktop, with keyboard access and labelled fields.
+- **Cost:** record token usage for each generation.
+
+## 11. Technical approach
+
+React and Express are the base. The other choices are suggestions and can be changed.
+
+| Layer    | Choice                                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| Frontend | Next.js, Typescript                                                                                       |
+| Backend  | Express.js REST API + typescript                                                                          |
+| Database | PostgreSQL, DrizzleORM                                                                                    |
+| AI       | Claude API, model set by configuration (e.g. `claude-sonnet-5-6`), JSON output validated against a schema |
+| Email    | Ensend(ensend.co), template found at client-email-template.md file                                        |
+| PDF      | @react-pdf/renderer on the Express server, generated on download from the approved version                |
+| Hosting  | Render - Express<br>Neon - PostgreSQL                                                                     |
+
+**Core data:** users, proposals, proposal versions, sections, supporting files, approvals, client links, email deliveries, activity logs and generation logs.
+
+## 12. Testing and acceptance
+
+| Scenario             | Passes when                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| Normal generation    | Complete input produces a clear, structured proposal                                        |
+| Missing information  | Gaps are marked and nothing unsupported is invented                                         |
+| Supporting material  | Relevant details appear, unrelated files are flagged and embedded commands are not followed |
+| Section regeneration | Only the chosen section changes                                                             |
+| Human approval       | Sending before approval is refused, including by direct API call                            |
+| Delivery and logging | The approved proposal is sent or exported and the record is logged                          |
+| Failure handling     | Forced document, approval, email and logging failures are visible and traceable             |
+| Access control       | A salesperson cannot open a colleague’s proposal, and an expired link is refused            |
+
+## 13. Milestones
+
+1. Accounts, roles and data model
+2. Intake and Claude generation
+3. Editing, regeneration and versions
+4. Approval flow
+5. Final document, email and client response
+6. Failure handling, testing and deployment
