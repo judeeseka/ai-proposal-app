@@ -2,7 +2,7 @@
 
 Turns sales call notes into client proposals: Claude drafts, a salesperson edits, an approver signs off and the client responds. See [docs/PRD.md](docs/PRD.md) for the full brief.
 
-**Status:** milestone 4 of 6 (approval flow).
+**Status:** milestone 5 of 6 (final document, email and client response).
 
 ## Set up
 
@@ -58,6 +58,16 @@ Generation runs in the background on Express, and the page checks for progress. 
 - Submitting emails every approver who can decide, and a decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted is told. There is no resend, so check the Approvals page or tell them yourself.
 - At least two people are needed, because nobody approves their own work.
 - Emailed links open the proposal after sign-in.
+
+## Sending and the client's answer
+
+- The owner emails an approved proposal from its page. It becomes Sent only when Ensend accepts the message. A failure leaves it Approved, marked **Send failed**, with the reason and a retry.
+- The email links to `/p#token`, which works for 7 days without an account. The part after `#` never reaches a server log, and only its hash is stored.
+- **Send again** emails a new link, and the earlier one stops once that email is accepted. **End link** stops it straight away. A wrong client email needs a new version.
+- Replies go to the owner's account email.
+- The client can download a PDF, then accept or decline once, with an optional comment. The owner is emailed the outcome.
+- PDFs are created on request and never stored. They use the Inter fonts in `server/assets/fonts`, which must be deployed with the server. Characters that Inter lacks, such as emoji, don't show.
+- The wording of "Next steps" is in `server/src/services/proposal-document.ts`.
 
 ## Deploying
 

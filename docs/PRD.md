@@ -102,10 +102,11 @@ An approver cannot approve a proposal they wrote.
 
 ### 6.6 Final document and delivery
 
-- FR-19: The final proposal is a read-only web page with a PDF download, following the proposal template.
-- FR-20: The email has the subject `Proposal for {{company_name}}` and follows the client email template, including the link and salesperson name.
-- FR-21: The client link holds a long random token, expires after 7 days and can be revoked.
-- FR-22: The client accepts or declines with a button and confirmation. Opening the link alone never records a decision. Only one decision is accepted per version.
+- FR-19: The final proposal is a read-only web page with a PDF download, following the proposal template. The only fixed wording is "Next steps" and the sign-off, which approvers see before they decide.
+- FR-20: The email has the subject `Proposal for {{company_name}}` and follows the client email template, including the link and salesperson name. Only the owner sends it, and replies go to their account email.
+- FR-21: The client link holds a long random token, expires after 7 days and can be revoked. Sending again issues a new link and ends the earlier one once the new email is accepted.
+- FR-22: The client accepts or declines with a button and confirmation. Opening the link alone never records a decision. Only one decision is accepted per version, with an optional comment.
+- FR-22a: The client's decision emails the owner. A failed email is recorded and does not undo the decision.
 - FR-23: Repeated clicks or retries do not send duplicate emails.
 
 ### 6.7 Tracking and logging
@@ -131,7 +132,7 @@ An approver cannot approve a proposal they wrote.
 | Draft             | Pending approval              | Salesperson submits               |
 | Pending approval  | Approved or Changes requested | Approver                          |
 | Changes requested | Pending approval              | Salesperson revises and resubmits |
-| Approved          | Sent                          | Email service accepts the message |
+| Approved          | Sent                          | Email service accepts the message, or the client answers through its link |
 | Sent              | Accepted or Declined          | Client                            |
 
 An expired link is shown on a Sent proposal, and the salesperson can issue a new one for the same approved version. A failed send leaves the proposal Approved, marked **Send failed**, with a retry. The server rejects any other transition, apart from the new-version rule in FR-18.
