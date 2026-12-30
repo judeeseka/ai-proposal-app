@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { approvalQueries } from "@/features/approvals";
 import { toastError } from "@/lib/toast-error";
 import {
   chooseText,
@@ -24,6 +25,13 @@ import { type IntakeForm, reportNotifications } from "../utils";
 function useRefreshProposals() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: proposalQueries.all() });
+}
+
+/** Submissions and decisions also change what is waiting in the approvals queue. */
+function useRefreshApprovals() {
+  const queryClient = useQueryClient();
+  const refreshProposals = useRefreshProposals();
+  return () => Promise.all([refreshProposals(), queryClient.invalidateQueries({ queryKey: approvalQueries.all() })]);
 }
 
 export function useCreateProposal() {
@@ -107,7 +115,7 @@ export function useSubmitProposal(id: string) {
     onSuccess: (notifications) => reportNotifications("Submitted for approval.", notifications),
     // The refresh can replace the panel, so a toast carries the reason.
     onError: toastError,
-    onSettled: useRefreshProposals(),
+    onSettled: useRefreshApprovals(),
   });
 }
 
@@ -117,7 +125,7 @@ export function useDecideApproval(id: string, approvalId: string) {
     onSuccess: (notifications, { decision }) =>
       reportNotifications(decision === "approved" ? "Proposal approved." : "Returned for changes.", notifications),
     onError: toastError,
-    onSettled: useRefreshProposals(),
+    onSettled: useRefreshApprovals(),
   });
 }
 

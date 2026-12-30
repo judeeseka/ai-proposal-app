@@ -6,3 +6,13 @@ export const formatDay = (iso: string) => day.format(new Date(iso));
 
 /** A date without a time, such as 2026-12-01. It must not shift with the visitor's time zone. */
 export const formatCalendarDay = (date: string) => calendarDay.format(new Date(`${date}T00:00:00Z`));
+
+const relative = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+const HOUR = 60 * 60 * 1000;
+
+/** How long ago something happened, such as "3 hours ago" or "yesterday". */
+export function formatAgo(iso: string) {
+  const hours = Math.floor((Date.now() - new Date(iso).getTime()) / HOUR);
+  if (hours < 1) return "less than an hour ago";
+  return hours < 24 ? relative.format(-hours, "hour") : relative.format(-Math.floor(hours / 24), "day");
+}

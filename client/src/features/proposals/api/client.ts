@@ -1,9 +1,9 @@
 import { apiClient } from "@/lib/api-client";
-import type { Decision, Notifications, Proposal, ProposalPage, SectionKind } from "../types";
+import type { Decision, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind } from "../types";
 import type { IntakeForm } from "../utils";
 
-export const listProposals = async (cursor?: string) =>
-  (await apiClient.get<ProposalPage>("/proposals", { params: { cursor } })).data;
+export const listProposals = async (cursor?: string, status?: ProposalStatus) =>
+  (await apiClient.get<ProposalPage>("/proposals", { params: { cursor, status } })).data;
 
 /** The latest version, unless one is named. */
 export const getProposal = async (id: string, version?: string) =>

@@ -1,6 +1,6 @@
+import { ProposalLink } from "@/components/common/proposal-link";
 import { formatDay } from "@/lib/format-date";
 import type { ProposalSummary } from "../types";
-import { ProposalLink } from "./proposal-link";
 import { ProposalStatus } from "./proposal-status";
 
 /** The small-screen form of the proposals table. */

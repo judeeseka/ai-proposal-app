@@ -1,7 +1,7 @@
+import { ProposalLink } from "@/components/common/proposal-link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDay } from "@/lib/format-date";
 import type { ProposalSummary } from "../types";
-import { ProposalLink } from "./proposal-link";
 import { ProposalStatus } from "./proposal-status";
 
 export function ProposalTable({ proposals }: { proposals: ProposalSummary[] }) {

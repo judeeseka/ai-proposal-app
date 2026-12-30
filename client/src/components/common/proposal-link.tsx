@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { InitialAvatar } from "@/components/common/initial-avatar";
-import type { ProposalSummary } from "../types";
+import { InitialAvatar } from "./initial-avatar";
+
+type Props = { proposal: { id: string; companyName: string | null; clientName: string | null } };
 
 /** The first column of the table and the top of each card. */
-export function ProposalLink({ proposal: { id, companyName, clientName } }: { proposal: ProposalSummary }) {
+export function ProposalLink({ proposal: { id, companyName, clientName } }: Props) {
   const name = companyName ?? "Untitled proposal";
   return (
     <div className="flex min-w-0 items-center gap-3">

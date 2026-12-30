@@ -1,7 +1,7 @@
 import { Chip } from "@/components/common/chip";
 import type { ProposalStatus as Status } from "../types";
 
-const statuses = {
+export const statuses = {
   draft: { label: "Draft", tone: "neutral" },
   pending_approval: { label: "Pending approval", tone: "warning" },
   changes_requested: { label: "Changes requested", tone: "accent" },

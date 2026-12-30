@@ -11,12 +11,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { handleApiError } from "@/lib/handle-api-error";
 import { proposalQueries } from "../api/queries/proposals";
+import type { ProposalStatus } from "../types";
 import { ProposalCards } from "./proposal-cards";
+import { statuses } from "./proposal-status";
 import { ProposalTable } from "./proposal-table";
+import { StatusFilter, toStatus } from "./status-filter";
 
 export function ProposalList() {
+  const status = toStatus(useSearchParams().get("status"));
+  return (
+    <>
+      <StatusFilter status={status} />
+      <ProposalPageView status={status} />
+    </>
+  );
+}
+
+function ProposalPageView({ status }: { status?: ProposalStatus }) {
   const cursor = useSearchParams().get("cursor") ?? undefined;
-  const { data, error, isFetching, refetch } = useQuery(proposalQueries.list(cursor));
+  const { data, error, isFetching, refetch } = useQuery(proposalQueries.list(cursor, status));
   const isWide = useMediaQuery("(min-width: 48rem)");
 
   if (!data && error) {
@@ -47,8 +60,12 @@ export function ProposalList() {
   return (
     <>
       {proposals.length === 0 ? (
-        <EmptyState icon={FileText} title={cursor ? "No more proposals" : "No proposals yet"}>
-          {cursor ? "Go back to the newest ones." : "Create one from your notes after a discovery call."}
+        <EmptyState icon={FileText} title={cursor ? "No more proposals" : status ? "Nothing with this status" : "No proposals yet"}>
+          {cursor
+            ? "Go back to the newest ones."
+            : status
+              ? `No proposal is marked “${statuses[status].label}”.`
+              : "Create one from your notes after a discovery call."}
         </EmptyState>
       ) : (
         <section aria-label="Proposals" className="overflow-hidden rounded-card border border-line bg-surface">
@@ -59,12 +76,12 @@ export function ProposalList() {
         <nav aria-label="Pages" className="flex justify-between gap-2">
           {cursor && (
             <Button asChild variant="secondary">
-              <Link href="/dashboard/proposals">Newest</Link>
+              <Link href={{ pathname: "/dashboard/proposals", query: status && { status } }}>Newest</Link>
             </Button>
           )}
           {nextCursor && (
             <Button asChild variant="secondary" className="ml-auto">
-              <Link href={{ query: { cursor: nextCursor } }}>Older</Link>
+              <Link href={{ query: { ...(status && { status }), cursor: nextCursor } }}>Older</Link>
             </Button>
           )}
         </nav>
