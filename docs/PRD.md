@@ -58,7 +58,7 @@ An approver cannot approve a proposal they wrote.
 | Field                    | Key                    | Required to generate   |
 | ------------------------ | ---------------------- | ---------------------- |
 | Client name              | `client_name`          | Yes                    |
-| Client email             | `client_email`         | No, required to send   |
+| Client email             | `client_email`         | No, required to submit |
 | Company name             | `company_name`         | Yes                    |
 | Date of call             | `date_of_call`         | Yes                    |
 | Salesperson name         | `salesperson_name`     | Yes, prefilled         |
@@ -90,13 +90,14 @@ An approver cannot approve a proposal they wrote.
 - FR-11: Each section can be edited by hand.
 - FR-12: Any generated section can be regenerated with an optional instruction. Other sections stay unchanged.
 - FR-13: The salesperson can compare the new text with the old and keep either.
-- FR-14: Submission is blocked while any gap marker, timeline or price is missing.
+- FR-14: Submission is blocked while a gap marker remains, or a timeline, price, client email or section is missing. Other warnings are shown but do not block it.
 
 ### 6.5 Approval
 
 - FR-15: A submitted proposal is locked for editing.
 - FR-16: The approver approves it, or requests changes with a required comment.
 - FR-17: Only an approved version can be sent.
+- FR-17a: Submitting emails every approver who can decide, and a decision emails the owner. Each email links to the proposal, which requires sign-in. A failed email is recorded and does not undo the change.
 - FR-18: Editing an approved or sent proposal creates a new version that needs approval again and revokes any old client link.
 
 ### 6.6 Final document and delivery

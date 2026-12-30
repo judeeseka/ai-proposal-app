@@ -2,7 +2,7 @@
 
 Turns sales call notes into client proposals: Claude drafts, a salesperson edits, an approver signs off and the client responds. See [docs/PRD.md](docs/PRD.md) for the full brief.
 
-**Status:** milestone 3 of 6 (editing, regeneration and versions).
+**Status:** milestone 4 of 6 (approval flow).
 
 ## Set up
 
@@ -50,6 +50,14 @@ Generation runs in the background on Express, and the page checks for progress. 
 - Price, date and company checks run again whenever a section is saved. A section is marked when the intake or material behind it changes.
 - Saving from a page that is out of date is refused, so it can't overwrite newer text.
 - An approved, sent or declined proposal is changed by creating a new version. This copies it into a new draft and ends any client link. Older versions stay readable.
+
+## Approval
+
+- The owner submits a draft once nothing is missing, including the client email. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
+- An approver who isn't the owner or an author approves it, or returns it with a comment. A returned proposal is edited in place and submitted again. A decision counts only for the submission the approver was reading.
+- Submitting emails every approver who can decide, and a decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted is told. There is no resend, so check the Approvals page or tell them yourself.
+- At least two people are needed, because nobody approves their own work.
+- Emailed links open the proposal after sign-in.
 
 ## Deploying
 
