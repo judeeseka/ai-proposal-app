@@ -2,7 +2,7 @@
 
 Turns sales call notes into client proposals: Claude drafts, a salesperson edits, an approver signs off and the client responds. See [docs/PRD.md](docs/PRD.md) for the full brief.
 
-**Status:** milestone 2 of 6 (intake and Claude generation).
+**Status:** milestone 3 of 6 (editing, regeneration and versions).
 
 ## Set up
 
@@ -43,6 +43,13 @@ Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.m
 Generation runs in the background on Express, and the page checks for progress. New supporting material is checked for relevance first, and anything doubtful waits for the salesperson's decision. A run stops after 90 seconds, and each person can start 10 every 15 minutes. Every Claude call is recorded in `generation_logs`.
 
 `CLAUDE_MODEL` in `server/.env` chooses `claude-sonnet-5-5` or `claude-haiku-5-5`.
+
+## Editing and versions
+
+- Each section can be edited by hand or regenerated with an optional instruction. Regenerated text waits beside the current text until the salesperson picks one. Each person can regenerate 30 sections every 15 minutes.
+- Price, date and company checks run again whenever a section is saved. A section is marked when the intake or material behind it changes.
+- Saving from a page that is out of date is refused, so it can't overwrite newer text.
+- An approved, sent or declined proposal is changed by creating a new version. This copies it into a new draft and ends any client link. Older versions stay readable.
 
 ## Deploying
 
