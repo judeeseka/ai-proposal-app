@@ -50,6 +50,12 @@ export async function setup() {
       .set("Cookie", cookie)
       .set("Idempotency-Key", key)
       .send(body);
+  const send = (method: "patch" | "delete", path: string, cookie = "", body: object = {}) =>
+    (method === "patch" ? request(app).patch(path) : request(app).delete(path))
+      .set("X-API-Key", API_KEY)
+      .set("Origin", APP_URL)
+      .set("Cookie", cookie)
+      .send(body);
   const get = (path: string, cookie = "") => request(app).get(path).set("X-API-Key", API_KEY).set("Cookie", cookie);
 
   async function signIn(email: string, password = PASSWORD) {
@@ -63,7 +69,7 @@ export async function setup() {
     return { user, cookie: await signIn(user.email) };
   }
 
-  return { db, app, mailer, sent, warnLog, createUser, post, get, signIn, signedIn };
+  return { db, app, mailer, sent, warnLog, createUser, post, send, get, signIn, signedIn };
 }
 
 export const tokenFrom = (text: string) => /(?:accept-invite|reset-password)#([\w-]+)/.exec(text)![1]!;

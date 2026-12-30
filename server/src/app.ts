@@ -21,12 +21,14 @@ app.get("/api/health", getHealth);
 
 app.use(requireApiKey);
 app.use(requireOrigin);
-app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
+// Reads its own, larger bodies after checking the session.
+app.use("/api/proposals", proposalRoutes);
+
+app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-app.use("/api/proposals", proposalRoutes);
 
 app.use(unknownRoute);
 app.use(errorMiddleware);

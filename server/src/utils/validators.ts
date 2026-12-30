@@ -68,3 +68,57 @@ export type SetPasswordRequest = z.infer<typeof setPasswordSchema>;
 export type IdRequest = z.infer<typeof idSchema>;
 export type ResendInviteRequest = z.infer<typeof resendInviteSchema>;
 export type InviteUserRequest = z.infer<typeof inviteUserSchema>;
+
+/* Proposals */
+
+/** Characters Postgres or a prompt can't use. Tabs and line breaks are fine. */
+// eslint-disable-next-line no-control-regex
+const unusable = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+/** An omitted field is left alone; an empty one is cleared. Messages name the field, because only one is shown. */
+const intakeText = (label: string, max: number) =>
+  z
+    .string(`${label} must be text.`)
+    .max(max, `${label} can have up to ${max.toLocaleString("en")} characters.`)
+    .refine((value) => !unusable.test(value), `${label} has characters we can't use.`)
+    .transform((value) => value.trim() || null)
+    .nullable()
+    .optional();
+
+const intake = z
+  .object({
+    clientName: intakeText("Client name", 200),
+    clientEmail: intakeText("Client email", 254).pipe(z.email("Enter a valid client email.").nullable().optional()),
+    companyName: intakeText("Company name", 200),
+    dateOfCall: intakeText("Date of call", 10).pipe(z.iso.date("Enter a valid date of call.").nullable().optional()),
+    salespersonName: intakeText("Salesperson name", 200),
+    clientNeedsSummary: intakeText("Client needs", 5000),
+    projectScope: intakeText("Project scope", 5000),
+    goalsAndObjectives: intakeText("Goals and objectives", 5000),
+    recommendedServices: intakeText("Services or deliverables", 5000),
+    proposedTimeline: intakeText("Timeline", 2000),
+    estimatedPricing: intakeText("Pricing", 2000),
+  })
+  .strict();
+
+export const createProposalSchema = noInputSchema.extend({ body: intake });
+export const updateIntakeSchema = idSchema.extend({ body: intake });
+
+/** The last row of the previous page: when it was updated, then its ID. */
+export const listProposalsSchema = noInputSchema.extend({
+  query: z
+    .object({
+      cursor: z
+        .string()
+        .transform((value) => value.split("_"))
+        .pipe(z.tuple([z.iso.datetime(), z.uuid()], "That page address isn't valid."))
+        .transform(([updatedAt, id]) => ({ updatedAt: new Date(updatedAt), id }))
+        .optional(),
+    })
+    .strict(),
+});
+
+export type CreateProposalRequest = z.infer<typeof createProposalSchema>;
+export type UpdateIntakeRequest = z.infer<typeof updateIntakeSchema>;
+export type ListProposalsRequest = z.infer<typeof listProposalsSchema>;
+export type Intake = CreateProposalRequest["body"];

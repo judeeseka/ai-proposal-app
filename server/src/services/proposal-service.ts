@@ -1,20 +1,180 @@
-import { desc, eq } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { proposals, proposalVersions } from "../db/schema.js";
-import { NotFoundError } from "../utils/errors/http-error.js";
+import { and, desc, eq, lt, or } from "drizzle-orm";
+import { type Db, db } from "../db/index.js";
+import { proposals, proposalVersions, sections, supportingFiles, users } from "../db/schema.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../utils/errors/http-error.js";
+import type { Intake, ListProposalsRequest } from "../utils/validators.js";
+import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
-import { canView } from "./proposal-policy.js";
+import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
+import { listMaterials } from "./material-queries.js";
+import { canEdit, canView } from "./proposal-policy.js";
 
-/** Returns the proposal with its latest version. */
-export async function getProposal(user: SessionUser, id: string) {
-  const [proposal] = await db.select().from(proposals).where(eq(proposals.id, id));
+const PAGE_SIZE = 20;
+
+async function findProposal(tx: Db, user: SessionUser, id: string) {
+  const [proposal] = await tx.select().from(proposals).where(eq(proposals.id, id));
   // The same answer for missing and forbidden, so IDs can't be probed.
   if (!proposal || !canView(user, proposal)) throw new NotFoundError();
-  const [version] = await db
+  return proposal;
+}
+
+const latestVersion = (tx: Db, proposalId: string) =>
+  tx
     .select()
     .from(proposalVersions)
-    .where(eq(proposalVersions.proposalId, proposal.id))
+    .where(eq(proposalVersions.proposalId, proposalId))
     .orderBy(desc(proposalVersions.versionNumber))
     .limit(1);
-  return { ...proposal, version: version ?? null };
+
+/** Checks permission without locking. Use before slow work that must not hold a transaction. */
+export async function requireEditable(user: SessionUser, id: string, tx: Db = db) {
+  const proposal = await findProposal(tx, user, id);
+  if (!canEdit(user, proposal)) throw new ForbiddenError("Only the owner can change this proposal.");
+  return proposal;
+}
+
+/** Call first in a transaction that changes a draft. The lock makes other changes wait. */
+export async function lockDraft(tx: Db, user: SessionUser, id: string) {
+  await requireEditable(user, id, tx);
+  const [version] = await latestVersion(tx, id).for("update");
+  if (!version) throw new NotFoundError();
+  if (version.status !== "draft") throw new ConflictError("Only a draft can be changed.", "not_draft");
+  if (await closeStaleRun(tx, version.id)) {
+    throw new ConflictError("A draft is being generated. Wait for it to finish.", "generating");
+  }
+  return version;
+}
+
+/** Moves the proposal to the top of the list. */
+export const touchProposal = (tx: Db, id: string) =>
+  tx.update(proposals).set({ updatedAt: new Date() }).where(eq(proposals.id, id));
+
+/** Returns the proposal with its latest version and everything its page shows. */
+export async function getProposal(user: SessionUser, id: string) {
+  const proposal = await findProposal(db, user, id);
+  const [[owner], [version], materials] = await Promise.all([
+    db.select({ name: users.name }).from(users).where(eq(users.id, proposal.ownerId)),
+    latestVersion(db, id),
+    listMaterials(db, id),
+  ]);
+  const [draft, runs] = version
+    ? await Promise.all([
+        db
+          .select({
+            kind: sections.kind,
+            content: sections.content,
+            warnings: sections.warnings,
+            updatedAt: sections.updatedAt,
+          })
+          .from(sections)
+          .where(eq(sections.versionId, version.id)),
+        latestRun(db, version.id),
+      ])
+    : [[], { run: null, draftedFrom: null }];
+
+  return {
+    ...proposal,
+    ownerName: owner!.name,
+    canEdit: canEdit(user, proposal) && version?.status === "draft",
+    version: version ?? null,
+    sections: draft,
+    materials,
+    run: runs.run,
+    conflicts: runs.draftedFrom?.conflicts ?? [],
+    /** The intake or material changed after the draft was written. */
+    outdated: !!version && !!runs.draftedFrom && runs.draftedFrom.inputHash !== hashInputs(version, materials),
+  };
+}
+
+export async function listProposals(user: SessionUser, { cursor }: ListProposalsRequest["query"]) {
+  const latest = db
+    .selectDistinctOn([proposalVersions.proposalId], {
+      proposalId: proposalVersions.proposalId,
+      status: proposalVersions.status,
+      companyName: proposalVersions.companyName,
+      clientName: proposalVersions.clientName,
+      estimatedPricing: proposalVersions.estimatedPricing,
+    })
+    .from(proposalVersions)
+    .orderBy(proposalVersions.proposalId, desc(proposalVersions.versionNumber))
+    .as("latest");
+  const rows = await db
+    .select({
+      id: proposals.id,
+      companyName: latest.companyName,
+      clientName: latest.clientName,
+      status: latest.status,
+      estimatedPricing: latest.estimatedPricing,
+      ownerName: users.name,
+      updatedAt: proposals.updatedAt,
+    })
+    .from(proposals)
+    .innerJoin(latest, eq(latest.proposalId, proposals.id))
+    .innerJoin(users, eq(users.id, proposals.ownerId))
+    .where(
+      and(
+        user.role === "approver" ? undefined : eq(proposals.ownerId, user.id),
+        cursor &&
+          or(
+            lt(proposals.updatedAt, cursor.updatedAt),
+            and(eq(proposals.updatedAt, cursor.updatedAt), lt(proposals.id, cursor.id)),
+          ),
+      ),
+    )
+    .orderBy(desc(proposals.updatedAt), desc(proposals.id))
+    .limit(PAGE_SIZE + 1);
+  const page = rows.slice(0, PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    proposals: page,
+    nextCursor: last && rows.length > PAGE_SIZE ? `${last.updatedAt.toISOString()}_${last.id}` : null,
+  };
+}
+
+export async function createProposal(user: SessionUser, intake: Intake) {
+  return db.transaction(async (tx) => {
+    const [proposal] = await tx
+      .insert(proposals)
+      // Set here because the database keeps microseconds, which the list cursor can't carry.
+      .values({ ownerId: user.id, createdBy: user.id, updatedAt: new Date() })
+      .returning({ id: proposals.id });
+    const proposalId = proposal!.id;
+    const [version] = await tx
+      .insert(proposalVersions)
+      .values({ ...intake, proposalId, versionNumber: 1, createdBy: user.id })
+      .returning({ id: proposalVersions.id });
+    await logActivity(tx, {
+      actor: { type: "user", id: user.id },
+      action: "proposal.created",
+      proposalId,
+      versionId: version!.id,
+    });
+    return { id: proposalId };
+  });
+}
+
+export async function updateIntake(user: SessionUser, id: string, intake: Intake) {
+  await db.transaction(async (tx) => {
+    const version = await lockDraft(tx, user, id);
+    const changed = (Object.keys(intake) as (keyof Intake)[]).filter(
+      (key) => intake[key] !== undefined && intake[key] !== version[key],
+    );
+    if (changed.length === 0) return;
+    await tx.update(proposalVersions).set(intake).where(eq(proposalVersions.id, version.id));
+    if (changed.includes("clientName") || changed.includes("companyName")) {
+      // Relevance was judged for a different client, so it and the decisions based on it no longer hold.
+      await tx
+        .update(supportingFiles)
+        .set({ relevance: null, relevanceReason: null, otherClients: null, kept: null })
+        .where(eq(supportingFiles.proposalId, id));
+    }
+    await touchProposal(tx, id);
+    await logActivity(tx, {
+      actor: { type: "user", id: user.id },
+      action: "proposal.intake_updated",
+      proposalId: id,
+      versionId: version.id,
+      details: { fields: changed },
+    });
+  });
 }
