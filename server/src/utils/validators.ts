@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { approvalDecision, proposalStatus, sectionKind } from "../db/schema.js";
+import { approvalDecision, clientDecision, proposalStatus, sectionKind } from "../db/schema.js";
 
 const empty = z.object({}).strict();
 
@@ -243,6 +243,25 @@ export const decideApprovalSchema = idSchema.extend({
     }),
 });
 export type DecideApprovalRequest = z.infer<typeof decideApprovalSchema>;
+
+/* Client response */
+
+export const clientLinkSchema = checkLinkSchema;
+
+export const clientDecisionSchema = noInputSchema.extend({
+  body: z
+    .object({
+      token,
+      decision: z.enum(clientDecision.enumValues, "Choose accept or decline."),
+      comment: plainText("A comment", 2000)
+        .transform((value) => value || null)
+        .nullable()
+        .default(null),
+    })
+    .strict(),
+});
+export type ClientLinkRequest = z.infer<typeof clientLinkSchema>;
+export type ClientDecisionRequest = z.infer<typeof clientDecisionSchema>;
 
 export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;
 export type RegenerateSectionRequest = z.infer<typeof regenerateSectionSchema>;

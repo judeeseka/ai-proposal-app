@@ -11,4 +11,6 @@ export const limits = {
   regenerationsPerUser: 30,
   /** Creating a PDF keeps the only instance busy for a moment. */
   pdfsPerUser: 60,
+  /** For each visitor address, because clients have no account. */
+  pdfsPerClient: 20,
 };

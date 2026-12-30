@@ -7,6 +7,7 @@ import { errorMiddleware, unknownRoute } from "./middlewares/error-middleware.js
 import { requireOrigin } from "./middlewares/origin-middleware.js";
 import { approvalRoutes } from "./routes/approval-routes.js";
 import { authRoutes } from "./routes/auth-routes.js";
+import { clientReviewRoutes } from "./routes/client-review-routes.js";
 import { proposalRoutes } from "./routes/proposal-routes.js";
 import { userRoutes } from "./routes/user-routes.js";
 
@@ -31,6 +32,7 @@ app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/approvals", approvalRoutes);
+app.use("/api/client-review", clientReviewRoutes);
 
 app.use(unknownRoute);
 app.use(errorMiddleware);

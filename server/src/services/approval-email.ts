@@ -40,3 +40,17 @@ export function approvalDecisionEmail(
     "Open the proposal",
   );
 }
+
+/** Leaves the client's comment out for the same reason. */
+export function clientResponseEmail(
+  input: Common & { clientName: string | null; decision: "accepted" | "declined"; hasComment: boolean },
+) {
+  const company = oneLine(input.companyName);
+  const accepted = input.decision === "accepted";
+  return email(
+    `${accepted ? "Accepted" : "Declined"}: proposal for ${company}`,
+    input,
+    `${input.clientName ?? "The client"} ${input.decision} your proposal for ${company}.${input.hasComment ? " Their comment is on the proposal page." : ""}`,
+    "Open the proposal",
+  );
+}

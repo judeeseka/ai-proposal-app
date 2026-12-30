@@ -54,6 +54,14 @@ export const limitLinks = rateLimit({
   keyGenerator: (req) => visitorKey(req) ?? hashToken(bodyText(req, "token")),
 });
 
+/** Counts every request, because creating a PDF is slow. */
+export const limitClientPdf = rateLimit({
+  ...shared,
+  skipSuccessfulRequests: false,
+  limit: limits.pdfsPerClient,
+  keyGenerator: (req) => visitorKey(req) ?? hashToken(bodyText(req, "token")),
+});
+
 /** Counts every request. Runs after requireUser. */
 const limitPerUser = (limit: number) =>
   rateLimit({ ...shared, skipSuccessfulRequests: false, limit, keyGenerator: (req) => currentUser(req).id });
