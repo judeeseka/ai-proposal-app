@@ -29,6 +29,13 @@
       "when": 1798648778334,
       "tag": "0003_generation_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798656485635,
+      "tag": "0004_section_editing",
+      "breakpoints": true
     }
   ]
 }

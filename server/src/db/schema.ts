@@ -52,6 +52,8 @@ export const clientDecision = pgEnum("client_decision", ["accepted", "declined"]
 export const runStatus = pgEnum("run_status", ["running", "needs_review", "succeeded", "failed"]);
 export const generationKind = pgEnum("generation_kind", ["draft", "regeneration", "relevance_check"]);
 
+export type SectionKind = (typeof sectionKind.enumValues)[number];
+
 /** Something in a generated section the salesperson should check (FR-10b). */
 export type SectionWarning = { code: string; message: string };
 
@@ -168,7 +170,15 @@ export const sections = pgTable(
     content: text("content").notNull(),
     /** Regenerated text waiting for the salesperson to keep or discard (FR-13). */
     candidateContent: text("candidate_content"),
+    candidateWarnings: jsonb("candidate_warnings").$type<SectionWarning[]>().notNull().default([]),
+    candidateInputHash: text("candidate_input_hash"),
     warnings: jsonb("warnings").$type<SectionWarning[]>().notNull().default([]),
+    /** The inputs this text was last written or checked against. Null when unknown. */
+    inputHash: text("input_hash"),
+    /** Changed by hand since Claude wrote it. */
+    edited: boolean("edited").notNull().default(false),
+    /** Goes up with every change, so a page that is out of date can't overwrite newer text. */
+    revision: integer("revision").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -309,12 +319,16 @@ export const generationRuns = pgTable(
     proposalId: uuid("proposal_id").notNull().references(() => proposals.id),
     versionId: uuid("version_id").notNull().references(() => proposalVersions.id),
     userId: uuid("user_id").notNull().references(() => users.id),
+    /** Null when the run writes the whole draft. */
+    section: sectionKind("section"),
+    /** What the salesperson asked for, kept so a failed run can be tried again (FR-10). */
+    instruction: text("instruction"),
     status: runStatus("status").notNull().default("running"),
     /** Safe to show the user. */
     error: text("error"),
     errorRef: uuid("error_ref"),
     conflicts: jsonb("conflicts").$type<Conflict[]>().notNull().default([]),
-    /** Shows whether the inputs changed after the draft was written. */
+    /** The inputs the run used. */
     inputHash: text("input_hash"),
     startedAt: time("started_at").notNull().defaultNow(),
     finishedAt: time("finished_at"),
