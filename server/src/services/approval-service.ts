@@ -9,7 +9,7 @@ import { logger } from "../utils/logger.js";
 import type { DecideApprovalRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import { approvalDecisionEmail, approvalRequestEmail } from "./approval-email.js";
-import { findApprovers } from "./approval-queries.js";
+import { findApprovers, listPendingApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { deliver, type Email } from "./delivery-service.js";
 import { canApprove } from "./proposal-policy.js";
@@ -46,6 +46,8 @@ async function prepareEmails(
     log: { action: `proposal.${kind}_email`, targetUserId: user.id, proposalId, versionId },
   }));
 }
+
+export const getApprovalQueue = (user: SessionUser) => listPendingApprovals(db, user);
 
 /** Runs after the status is saved. A failed email is recorded and counted, and never undoes the change. */
 async function notify(actor: SessionUser, emails: Email[]) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { approvalDecision, sectionKind } from "../db/schema.js";
+import { approvalDecision, proposalStatus, sectionKind } from "../db/schema.js";
 
 const empty = z.object({}).strict();
 
@@ -115,6 +115,7 @@ export const listProposalsSchema = noInputSchema.extend({
         .pipe(z.tuple([z.iso.datetime(), z.uuid()], "That page address isn't valid."))
         .transform(([updatedAt, id]) => ({ updatedAt: new Date(updatedAt), id }))
         .optional(),
+      status: z.enum(proposalStatus.enumValues, "That status isn't valid.").optional(),
     })
     .strict(),
 });

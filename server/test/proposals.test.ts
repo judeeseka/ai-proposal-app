@@ -122,6 +122,22 @@ describe("list, create and intake", () => {
     const ids = [...first.proposals, ...second.proposals].map((row: { id: string }) => row.id);
     expect(new Set(ids)).toEqual(new Set(rows.map((row) => row.id)));
 
+    // An older version's status doesn't count, and the filter carries across pages.
+    await t.db
+      .insert(proposalVersions)
+      .values(rows.slice(0, 21).map((row) => ({
+        proposalId: row.id,
+        versionNumber: 2,
+        createdBy: owner.user.id,
+        status: "approved" as const,
+      })));
+    const filtered = async (query: string) => (await t.get(`/api/proposals?${query}`, owner.cookie)).body;
+    const approved = await filtered("status=approved");
+    const rest = await filtered(`status=approved&cursor=${approved.nextCursor}`);
+    expect([approved.proposals.length, rest.proposals.length, rest.nextCursor]).toEqual([20, 1, null]);
+    expect((await filtered("status=draft")).proposals).toHaveLength(2);
+    expect((await t.get("/api/proposals?status=nope", owner.cookie)).status).toBe(400);
+
     expect((await t.get("/api/proposals", other.cookie)).body.proposals).toEqual([]);
     expect((await t.get("/api/proposals", approver.cookie)).body.proposals).toHaveLength(20);
     expect((await t.get("/api/proposals?cursor=nope", owner.cookie)).status).toBe(400);

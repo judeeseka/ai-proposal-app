@@ -302,3 +302,26 @@ describe("emails", () => {
     expect([res.status, res.body.notifications.sent, about(p.id).length]).toEqual([200, 0, before]);
   });
 });
+
+describe("GET /api/approvals", () => {
+  it("lists what this approver can decide, longest wait first", async () => {
+    const author = await t.signedIn("approver");
+    const queue = async (cookie: string) =>
+      (await t.get("/api/approvals", cookie)).body.approvals.map((row: { proposalId: string }) => row.proposalId);
+    const [late, early, own, draft, decided] = [await ready(), await ready(), await ready(author), await ready(), await ready()];
+    for (const p of [late, early, own, decided]) await p.submit();
+    await decided.decide({ decision: "approved" });
+    await t.db
+      .update(approvals)
+      .set({ submittedAt: new Date("2020-01-01") })
+      .where(eq(approvals.versionId, early.versionId));
+
+    const seen = await queue(author.cookie);
+    expect(seen[0]).toBe(early.id);
+    expect(seen).toContain(late.id);
+    for (const p of [own, draft, decided]) expect(seen).not.toContain(p.id);
+    expect(await queue(approver.cookie)).toContain(own.id);
+    expect((await t.get("/api/approvals", owner.cookie)).status).toBe(403);
+    expect((await t.get("/api/approvals")).status).toBe(401);
+  });
+});

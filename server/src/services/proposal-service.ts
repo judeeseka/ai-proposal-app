@@ -118,7 +118,7 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
   };
 }
 
-export async function listProposals(user: SessionUser, { cursor }: ListProposalsRequest["query"]) {
+export async function listProposals(user: SessionUser, { cursor, status }: ListProposalsRequest["query"]) {
   const latest = db
     .selectDistinctOn([proposalVersions.proposalId], {
       proposalId: proposalVersions.proposalId,
@@ -146,6 +146,7 @@ export async function listProposals(user: SessionUser, { cursor }: ListProposals
     .where(
       and(
         user.role === "approver" ? undefined : eq(proposals.ownerId, user.id),
+        status && eq(latest.status, status),
         cursor &&
           or(
             lt(proposals.updatedAt, cursor.updatedAt),

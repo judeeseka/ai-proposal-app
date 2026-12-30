@@ -5,6 +5,7 @@ import { getHealth } from "./controllers/health-controller.js";
 import { requireApiKey } from "./middlewares/api-key-middleware.js";
 import { errorMiddleware, unknownRoute } from "./middlewares/error-middleware.js";
 import { requireOrigin } from "./middlewares/origin-middleware.js";
+import { approvalRoutes } from "./routes/approval-routes.js";
 import { authRoutes } from "./routes/auth-routes.js";
 import { proposalRoutes } from "./routes/proposal-routes.js";
 import { userRoutes } from "./routes/user-routes.js";
@@ -29,6 +30,7 @@ app.use("/api/proposals", proposalRoutes);
 app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/approvals", approvalRoutes);
 
 app.use(unknownRoute);
 app.use(errorMiddleware);

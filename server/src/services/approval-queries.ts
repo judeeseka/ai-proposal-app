@@ -1,7 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/index.js";
-import { approvals, users } from "../db/schema.js";
+import { approvals, proposals, proposalVersions, users } from "../db/schema.js";
+import type { SessionUser } from "./auth-service.js";
 import { canApprove } from "./proposal-policy.js";
 
 /** Every submission of one version, newest first. */
@@ -36,4 +37,35 @@ export async function findApprovers(
     .from(users)
     .where(and(eq(users.role, "approver"), eq(users.status, "active")));
   return approvers.filter((user) => canApprove(user, proposal, version));
+}
+
+const QUEUE_SIZE = 100;
+
+/** What this approver can decide, longest wait first. The conditions match canApprove. */
+export async function listPendingApprovals(tx: Db, user: SessionUser) {
+  const rows = await tx
+    .select({
+      proposalId: proposals.id,
+      companyName: proposalVersions.companyName,
+      clientName: proposalVersions.clientName,
+      versionNumber: proposalVersions.versionNumber,
+      ownerName: users.name,
+      submittedAt: approvals.submittedAt,
+    })
+    .from(approvals)
+    .innerJoin(proposalVersions, eq(proposalVersions.id, approvals.versionId))
+    .innerJoin(proposals, eq(proposals.id, proposalVersions.proposalId))
+    .innerJoin(users, eq(users.id, proposals.ownerId))
+    .where(
+      and(
+        isNull(approvals.decision),
+        eq(proposalVersions.status, "pending_approval"),
+        ne(proposals.ownerId, user.id),
+        ne(proposals.createdBy, user.id),
+        ne(proposalVersions.createdBy, user.id),
+      ),
+    )
+    .orderBy(asc(approvals.submittedAt), asc(approvals.id))
+    .limit(QUEUE_SIZE + 1);
+  return { approvals: rows.slice(0, QUEUE_SIZE), hasMore: rows.length > QUEUE_SIZE };
 }
