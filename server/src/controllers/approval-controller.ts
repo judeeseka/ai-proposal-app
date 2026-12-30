@@ -5,12 +5,10 @@ import { decideApproval, submitProposal } from "../services/approval-service.js"
 import type { DecideApprovalRequest, IdRequest } from "../utils/validators.js";
 
 export const postSubmit = async (req: Request, res: Validated<IdRequest>) => {
-  await submitProposal(currentUser(req), res.locals.validated.params.id);
-  res.status(204).end();
+  res.json({ notifications: await submitProposal(currentUser(req), res.locals.validated.params.id) });
 };
 
 export const postDecision = async (req: Request, res: Validated<DecideApprovalRequest>) => {
   const { params, body } = res.locals.validated;
-  await decideApproval(currentUser(req), params.id, body);
-  res.status(204).end();
+  res.json({ notifications: await decideApproval(currentUser(req), params.id, body) });
 };

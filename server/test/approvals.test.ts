@@ -1,6 +1,16 @@
 import { and, asc, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { activityLogs, approvals, proposals, proposalVersions, sectionKind, sections } from "../src/db/schema.js";
+import { EmailError } from "../src/config/mailer.js";
+import {
+  activityLogs,
+  approvals,
+  emailDeliveries,
+  proposals,
+  proposalVersions,
+  sectionKind,
+  sections,
+  users,
+} from "../src/db/schema.js";
 import { setup } from "./helpers.js";
 
 type Person = Awaited<ReturnType<typeof t.signedIn>>;
@@ -61,7 +71,7 @@ describe("submitting", () => {
   it("locks the proposal until it is decided", async () => {
     const p = await ready();
     expect(await p.read()).toMatchObject({ canEdit: true, blockers: [], hasApprover: true, approvals: [] });
-    expect((await p.submit()).status).toBeLessThan(300);
+    expect((await p.submit()).status).toBe(200);
 
     expect(await p.read()).toMatchObject({
       canEdit: false,
@@ -149,7 +159,7 @@ describe("deciding", () => {
     await p.submit();
     expect((await p.decide({ decision: "changes_requested", comment: "  " })).status).toBe(400);
     const first = (await p.read()).approvals[0].id;
-    expect((await p.decide({ decision: "changes_requested", comment: " Shorter, please. " })).status).toBeLessThan(300);
+    expect((await p.decide({ decision: "changes_requested", comment: " Shorter, please. " })).status).toBe(200);
     expect(await p.read()).toMatchObject({
       canEdit: true,
       version: { status: "changes_requested", versionNumber: 1 },
@@ -159,13 +169,13 @@ describe("deciding", () => {
     const edit = { content: "Short, for Acme", revision: 1 };
     expect((await t.send("patch", `${p.path}/sections/introduction`, owner.cookie, edit)).status).toBe(204);
     expect((await p.read()).version.status).toBe("changes_requested");
-    expect((await p.submit()).status).toBeLessThan(300);
+    expect((await p.submit()).status).toBe(200);
 
     // A page opened before the resubmission.
     const stale = await p.decide({ approvalId: first, decision: "approved" });
     expect([stale.status, (await p.read()).version.status]).toEqual([409, "pending_approval"]);
 
-    expect((await p.decide({ decision: "approved" })).status).toBeLessThan(300);
+    expect((await p.decide({ decision: "approved" })).status).toBe(200);
     expect(await p.read()).toMatchObject({
       canEdit: false,
       canRevise: true,
@@ -221,5 +231,74 @@ describe("deciding", () => {
     expect(answers.filter((res) => res.status === 409)).toHaveLength(1);
     const rows = await t.db.select().from(approvals).where(eq(approvals.versionId, p.versionId));
     expect(rows.map((row) => row.decision)).toEqual([(await p.read()).version.status]);
+  });
+});
+
+describe("emails", () => {
+  /** Only what this proposal sent: approvers made by other tests are recipients too. */
+  const about = (id: string) => t.sent.filter((message) => message.html.includes(id));
+  const deliveries = (versionId: string) =>
+    t.db
+      .select({ delivery: emailDeliveries })
+      .from(emailDeliveries)
+      .innerJoin(approvals, eq(approvals.id, emailDeliveries.approvalId))
+      .where(eq(approvals.versionId, versionId))
+      .then((rows) => rows.map((row) => row.delivery));
+
+  it("tells every active approver who can decide, once, then the owner", async () => {
+    const author = await t.signedIn("approver");
+    const inactive = await t.createUser("approver", "deactivated");
+    const p = await ready(author);
+    await t.send("patch", `${p.path}/intake`, author.cookie, { companyName: "<b>Acme</b>\n& Co" });
+    const clicks = await Promise.all([p.submit(), p.submit()]);
+
+    const requests = about(p.id);
+    const addresses = requests.map((message) => message.to.address);
+    expect(addresses).toContain(approver.user.email);
+    expect(addresses).not.toContain(author.user.email);
+    expect(addresses).not.toContain(inactive.email);
+    expect(new Set(addresses).size).toBe(addresses.length);
+    expect(clicks.find((res) => res.status === 200)!.body).toEqual({
+      notifications: { sent: addresses.length, failed: 0, errorRef: null },
+    });
+    expect(requests[0]!.subject).toBe("Approval needed: proposal for <b>Acme</b> & Co");
+    expect(requests[0]!.html).toContain("&lt;b&gt;Acme&lt;/b&gt; &amp; Co");
+    expect(requests[0]!.html).toContain(`href="http://localhost:3000/dashboard/proposals/${p.id}"`);
+    expect(new Set(requests.map((message) => message.idempotencyKey)).size).toBe(requests.length);
+
+    await p.decide({ decision: "changes_requested", comment: "Secret remark" });
+    const decision = about(p.id).slice(requests.length);
+    expect(decision.map((message) => message.to.address)).toEqual([author.user.email]);
+    expect(decision[0]!.subject).toContain("Changes requested");
+    expect(decision[0]!.html).not.toContain("Secret remark");
+    expect((await deliveries(p.versionId)).every((row) => row.status === "sent")).toBe(true);
+  });
+
+  it("keeps the submission when an email fails, and records why", async () => {
+    const p = await ready();
+    t.mailer.send.mockRejectedValueOnce(new EmailError("The email service could not be reached."));
+    const res = await p.submit();
+    expect(res.status).toBe(200);
+    expect(res.body.notifications).toMatchObject({ failed: 1, errorRef: expect.any(String) });
+    expect((await p.read()).version.status).toBe("pending_approval");
+    const failed = (await deliveries(p.versionId)).filter((row) => row.status === "failed");
+    expect(failed).toMatchObject([
+      { error: "The email service could not be reached.", errorRef: res.body.notifications.errorRef },
+    ]);
+    const log = await t.db
+      .select()
+      .from(activityLogs)
+      .where(and(eq(activityLogs.proposalId, p.id), eq(activityLogs.outcome, "failure")));
+    expect(log).toMatchObject([{ action: "proposal.approval_request_email", errorRef: failed[0]!.errorRef }]);
+  });
+
+  it("sends nothing to an owner who was deactivated", async () => {
+    const p = await ready();
+    await p.submit();
+    const before = about(p.id).length;
+    const { id } = (await p.read()).approvals[0];
+    await t.db.update(users).set({ status: "deactivated" }).where(eq(users.id, owner.user.id));
+    const res = await t.post(`${p.path}/decision`, { approvalId: id, decision: "approved" }, approver.cookie);
+    expect([res.status, res.body.notifications.sent, about(p.id).length]).toEqual([200, 0, before]);
   });
 });

@@ -1,11 +1,4 @@
-const entities: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => entities[c]!);
+import { escapeHtml } from "../utils/escape-html.js";
 
 export function inviteEmail(input: { name: string; invitedBy: string; url: string }) {
   const name = escapeHtml(input.name);

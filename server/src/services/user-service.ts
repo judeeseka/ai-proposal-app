@@ -1,15 +1,12 @@
-import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { EmailError, mailer } from "../config/mailer.js";
 import { type Db, db } from "../db/index.js";
 import { emailDeliveries, sessions, users, userTokens } from "../db/schema.js";
-import { describeError } from "../utils/errors/app-error.js";
 import { ConflictError, NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
 import { hashRequest } from "../utils/idempotency.js";
-import { logger } from "../utils/logger.js";
 import type { InviteUserRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
+import { deliver } from "./delivery-service.js";
 import { inviteEmail } from "./invite-email.js";
 import { cancelOpenLinks, issueLink } from "./link-service.js";
 
@@ -86,42 +83,13 @@ async function prepareInvite(
 }
 
 /** Runs after the invite is committed. A failed send is recorded and returned, not thrown. */
-async function deliverInvite(actor: SessionUser, invite: PreparedInvite) {
-  let result: { status: "sent"; providerRef: string | null } | { status: "failed"; error: string; errorRef: string };
-  try {
-    const { providerRef } = await mailer.send({
-      to: { name: invite.user.name, address: invite.user.email },
-      ...inviteEmail({ name: invite.user.name, invitedBy: actor.name, url: invite.url }),
-      idempotencyKey: invite.delivery.idempotencyKey,
-    });
-    result = { status: "sent", providerRef };
-  } catch (error) {
-    const errorRef = randomUUID();
-    logger.error(
-      { referenceId: errorRef, action: "user.invite_email", targetUserId: invite.user.id, error: describeError(error) },
-      "Invite email failed",
-    );
-    const message = error instanceof EmailError ? error.message : "The email could not be sent.";
-    result = { status: "failed", error: message, errorRef };
-  }
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(emailDeliveries)
-      .set({ ...result, sentAt: result.status === "sent" ? new Date() : null })
-      .where(eq(emailDeliveries.id, invite.delivery.id));
-    await logActivity(tx, {
-      actor: { type: "user", id: actor.id },
-      action: "user.invite_email",
-      outcome: result.status === "sent" ? "success" : "failure",
-      targetUserId: invite.user.id,
-      errorRef: result.status === "failed" ? result.errorRef : undefined,
-    });
+const deliverInvite = (actor: SessionUser, { user, url, delivery }: PreparedInvite) =>
+  deliver(actor, {
+    delivery,
+    to: { name: user.name, address: user.email },
+    ...inviteEmail({ name: user.name, invitedBy: actor.name, url }),
+    log: { action: "user.invite_email", targetUserId: user.id },
   });
-  return result.status === "sent"
-    ? { status: result.status }
-    : { status: result.status, error: result.error, errorRef: result.errorRef };
-}
 
 /**
  * Call first in the transaction. The lock makes a duplicate wait for the original to commit,

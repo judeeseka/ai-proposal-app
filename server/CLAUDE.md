@@ -22,7 +22,9 @@ utils/ validators.ts, logger.ts, errors/
 - Read env only through `config/env.ts`.
 - ESM with NodeNext: relative imports end in `.js`.
 - Multi-step writes go in a transaction. Lock the row for status changes.
-- Sending email is idempotent (`Idempotency-Key`, stored with a request hash).
+- Sending email is idempotent (`Idempotency-Key`, stored with a request hash). Approval emails are the
+  exception: one action sends several, so the server makes a key for each, and the locked status change
+  stops repeats.
 - Never hold a transaction open across a Claude or email call.
 - Schema changes go through `db:generate` and `db:migrate`; never edit applied migrations.
 - Log with pino (pino-pretty in development only). Never log tokens, passwords or proposal text.
