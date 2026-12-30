@@ -14,6 +14,7 @@
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@node-rs/argon2": "^2.2.2",
     "cookie-parser": "^1.4.7",
     "drizzle-orm": "^0.45.4",
@@ -22,6 +23,7 @@
     "helmet": "^9.0.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "unpdf": "^3.1.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

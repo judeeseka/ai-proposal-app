@@ -49,7 +49,14 @@ export const materialSource = pgEnum("material_source", ["paste", "upload"]);
 export const relevance = pgEnum("relevance", ["related", "partly_related", "unrelated"]);
 export const approvalDecision = pgEnum("approval_decision", ["approved", "changes_requested"]);
 export const clientDecision = pgEnum("client_decision", ["accepted", "declined"]);
+export const runStatus = pgEnum("run_status", ["running", "needs_review", "succeeded", "failed"]);
 export const generationKind = pgEnum("generation_kind", ["draft", "regeneration", "relevance_check"]);
+
+/** Something in a generated section the salesperson should check (FR-10b). */
+export type SectionWarning = { code: string; message: string };
+
+/** Material that disagrees with the intake form. The form wins (FR-9). */
+export type Conflict = { field: string; formValue: string; materialValue: string; source: string };
 
 /* Accounts */
 
@@ -161,6 +168,7 @@ export const sections = pgTable(
     content: text("content").notNull(),
     /** Regenerated text waiting for the salesperson to keep or discard (FR-13). */
     candidateContent: text("candidate_content"),
+    warnings: jsonb("warnings").$type<SectionWarning[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -186,7 +194,7 @@ export const supportingFiles = pgTable(
   },
   (t) => [
     index("supporting_files_proposal_id_idx").on(t.proposalId),
-    check("supporting_files_size", sql`${t.sizeBytes} between 1 and 5242880`),
+    check("supporting_files_size", sql`${t.sizeBytes} between 1 and 4194304`),
   ],
 );
 
@@ -293,12 +301,38 @@ export const activityLogs = pgTable(
   ],
 );
 
+/** One press of Generate. It can hold several Claude calls, each with its own generation log. */
+export const generationRuns = pgTable(
+  "generation_runs",
+  {
+    id: id(),
+    proposalId: uuid("proposal_id").notNull().references(() => proposals.id),
+    versionId: uuid("version_id").notNull().references(() => proposalVersions.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    status: runStatus("status").notNull().default("running"),
+    /** Safe to show the user. */
+    error: text("error"),
+    errorRef: uuid("error_ref"),
+    conflicts: jsonb("conflicts").$type<Conflict[]>().notNull().default([]),
+    /** Shows whether the inputs changed after the draft was written. */
+    inputHash: text("input_hash"),
+    startedAt: time("started_at").notNull().defaultNow(),
+    finishedAt: time("finished_at"),
+  },
+  (t) => [
+    index("generation_runs_version_id_idx").on(t.versionId, t.startedAt),
+    uniqueIndex("generation_runs_one_running_per_version").on(t.versionId).where(sql`${t.status} = 'running'`),
+    check("generation_runs_finished", sql`(${t.status} = 'running') = (${t.finishedAt} is null)`),
+  ],
+);
+
 export const generationLogs = pgTable(
   "generation_logs",
   {
     id: id(),
     proposalId: uuid("proposal_id").notNull().references(() => proposals.id),
     versionId: uuid("version_id").references(() => proposalVersions.id),
+    runId: uuid("run_id").references(() => generationRuns.id),
     /** Null when the call covers every section or none. */
     section: sectionKind("section"),
     userId: uuid("user_id").notNull().references(() => users.id),
