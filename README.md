@@ -10,7 +10,7 @@ You need Node.js 22 or later, a Neon database and an Ensend project.
 
 1. Install packages: `npm install`
 2. Copy `server/.env.example` to `server/.env` and fill it in. An Ensend sandbox secret captures emails without delivering them.
-3. Copy `client/.env.example` to `client/.env.local`.
+3. Copy `client/.env.example` to `client/.env.local`. Use the same `API_KEY` in both files.
 4. Create the tables: `npm run db:migrate`
 5. Create the first approver: `npm run db:seed`. It prints a one-time link for setting the password.
 6. Start both apps: `npm run dev`
@@ -31,6 +31,18 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 
 ## Layout
 
-- `client/`: Next.js pages. Requests to `/api` are passed to Express.
-- `server/`: Express API, database schema and migrations. All permission checks live here.
-- `docs/`: the brief and the intake, proposal and email templates.
+- `client/`: Next.js app. Pages are thin, and each feature lives in `src/features/`. The browser calls `/api` on this app, and a proxy route passes the request to Express with the API key.
+- `server/`: Express API. Requests go route, controller, service, database. All permission checks live here.
+- `docs/`: the brief, the design system and the intake, proposal and email templates.
+
+Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.md`.
+
+## Deploying
+
+- Set the same `API_KEY` for both apps, and give Express's address to the client as `API_URL`.
+- Sign-in limits count failures per visitor address, which the client reads from `x-forwarded-for`. Check that the host sets that header itself. If it uses another one, name it in `CLIENT_IP_HEADER`.
+- `/api/health` needs no API key, so the host can use it for health checks.
+
+## Adding client packages
+
+`npm install <package> -w client` fails with "Cannot read properties of null" on npm 11.21. Add the package to `client/package.json`, then run `npm install` from the root.
