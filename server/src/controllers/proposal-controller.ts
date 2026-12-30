@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import { currentUser } from "../middlewares/session-middleware.js";
 import type { Validated } from "../middlewares/validate-middleware.js";
+import { getProposalPdf } from "../services/pdf-service.js";
 import {
   createProposal,
   getProposal,
@@ -8,6 +9,7 @@ import {
   updateIntake,
 } from "../services/proposal-service.js";
 import { createVersion } from "../services/version-service.js";
+import { sendPdf } from "../utils/send-pdf.js";
 import type {
   CreateProposalRequest,
   GetProposalRequest,
@@ -40,6 +42,11 @@ export const getProposalById = async (
   res.json({
     proposal: await getProposal(currentUser(req), params.id, query.version),
   });
+};
+
+export const getPdf = async (req: Request, res: Validated<GetProposalRequest>) => {
+  const { params, query } = res.locals.validated;
+  sendPdf(res, await getProposalPdf(currentUser(req), params.id, query.version));
 };
 
 export const postVersion = async (req: Request, res: Validated<IdRequest>) => {

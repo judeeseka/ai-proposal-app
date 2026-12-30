@@ -1,7 +1,7 @@
 import type { Db } from "../db/index.js";
 import { activityLogs } from "../db/schema.js";
 
-type Actor = { type: "user"; id: string } | { type: "client" } | { type: "system" };
+export type Actor = { type: "user"; id: string } | { type: "client" } | { type: "system" };
 
 type Entry = {
   actor: Actor;

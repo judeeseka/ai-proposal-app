@@ -36,8 +36,8 @@ function toAppError(error: unknown): AppError {
 
 // Express recognises error handlers by their four parameters.
 export const errorMiddleware: ErrorRequestHandler = (error, req, res, next) => {
-  const referenceId = randomUUID();
   const appError = toAppError(error);
+  const referenceId = appError.referenceId ?? randomUUID();
   const entry = {
     referenceId,
     method: req.method,

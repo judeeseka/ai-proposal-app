@@ -60,3 +60,4 @@ const limitPerUser = (limit: number) =>
 
 export const limitGeneration = limitPerUser(limits.generationsPerUser);
 export const limitRegeneration = limitPerUser(limits.regenerationsPerUser);
+export const limitPdf = limitPerUser(limits.pdfsPerUser);

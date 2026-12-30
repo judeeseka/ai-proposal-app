@@ -54,6 +54,12 @@ export class InternalError extends AppError {
   }
 }
 
+export class DocumentError extends AppError {
+  constructor(override readonly referenceId: string) {
+    super(500, "The PDF couldn't be created. Please try again.", "pdf_failed");
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message = "The service is temporarily unavailable. Please try again.", code = "unavailable") {
     super(503, message, code);

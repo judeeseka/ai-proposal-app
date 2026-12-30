@@ -19,6 +19,10 @@ export const isEditable = (status: Status) => status === "draft" || status === "
 export const canRevise = (status: Status) =>
   status === "approved" || status === "sent" || status === "declined";
 
+/** Approved, so it reads exactly as a client would see it. */
+export const isFinal = (status: Status) =>
+  status === "approved" || status === "sent" || status === "accepted" || status === "declined";
+
 /** Nobody approves their own work, including after a reassignment. */
 export const canApprove = (user: Pick<SessionUser, "id" | "role">, proposal: Owned, version: { createdBy: string }) =>
   isApprover(user) && ![proposal.ownerId, proposal.createdBy, version.createdBy].includes(user.id);

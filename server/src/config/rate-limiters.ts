@@ -9,4 +9,6 @@ export const limits = {
   generationsPerUser: 10,
   /** One section costs less than a draft, and there are four to work through. */
   regenerationsPerUser: 30,
+  /** Creating a PDF keeps the only instance busy for a moment. */
+  pdfsPerUser: 60,
 };

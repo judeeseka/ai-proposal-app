@@ -1,5 +1,8 @@
 /** An expected failure. The message is safe to show the user; the code is for logs and tests. */
 export class AppError extends Error {
+  /** Set when the failure was already logged, so the user sees the same reference. */
+  readonly referenceId?: string;
+
   constructor(
     readonly statusCode: number,
     message: string,

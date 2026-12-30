@@ -7,7 +7,7 @@ export default tseslint.config(
   { ignores: ["**/node_modules/", "**/dist/", "**/.next/", "**/next-env.d.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  { files: ["server/**/*.ts"], languageOptions: { globals: globals.node } },
+  { files: ["server/**/*.{ts,tsx}"], languageOptions: { globals: globals.node } },
   {
     files: ["client/**/*.{ts,tsx}"],
     languageOptions: { globals: globals.browser },

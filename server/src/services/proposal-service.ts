@@ -8,7 +8,8 @@ import { findApprovers, listApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
-import { canApprove, canEdit, canRevise, canView, isEditable } from "./proposal-policy.js";
+import { nextSteps } from "./proposal-document.js";
+import { canApprove, canEdit, canRevise, canView, isEditable, isFinal } from "./proposal-policy.js";
 import { findBlockers } from "./submission-checks.js";
 
 const PAGE_SIZE = 20;
@@ -99,6 +100,9 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
     canRevise: canEdit(user, proposal) && isLatest && !!version && canRevise(version.status),
     canApprove:
       isLatest && version?.status === "pending_approval" && canApprove(user, proposal, version),
+    hasPdf: !!version && isFinal(version.status),
+    /** Fixed wording that ends the document, so an approver reads all of it. */
+    nextSteps: nextSteps(version?.salespersonName ?? null),
     /** What stops the owner from submitting it. */
     blockers: editable ? findBlockers(version, draft) : [],
     /** False when nobody else could approve it. */
