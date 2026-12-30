@@ -122,3 +122,49 @@ export type CreateProposalRequest = z.infer<typeof createProposalSchema>;
 export type UpdateIntakeRequest = z.infer<typeof updateIntakeSchema>;
 export type ListProposalsRequest = z.infer<typeof listProposalsSchema>;
 export type Intake = CreateProposalRequest["body"];
+
+/* Supporting material */
+
+export const materialLimits = { fileBytes: 4 * 1024 * 1024, characters: 100_000, items: 10, totalCharacters: 300_000 };
+
+const materialParams = z
+  .object({ id: z.uuid("That address isn't valid."), materialId: z.uuid("That address isn't valid.") })
+  .strict();
+
+export const pasteMaterialSchema = idSchema.extend({
+  body: z
+    .object({
+      text: z
+        .string("Paste some text.")
+        .refine((value) => !unusable.test(value), "That text has characters we can't use.")
+        .trim()
+        .min(1, "Paste some text."),
+    })
+    .strict(),
+});
+
+export const uploadMaterialSchema = idSchema.extend({
+  query: z
+    .object({
+      filename: z
+        .string("The file needs a name.")
+        .trim()
+        .min(1, "The file needs a name.")
+        .max(200, "That file name is too long.")
+        .regex(/^[^\p{Cc}/\\]*$/u, "That file name has characters we can't use."),
+    })
+    .strict(),
+  body: z.instanceof(Buffer, { error: "That file is empty." }).refine((data) => data.length > 0, "That file is empty."),
+});
+
+export const materialSchema = noInputSchema.extend({ params: materialParams });
+
+export const decideMaterialSchema = noInputSchema.extend({
+  params: materialParams,
+  body: z.object({ kept: z.boolean("Choose keep or remove.") }).strict(),
+});
+
+export type PasteMaterialRequest = z.infer<typeof pasteMaterialSchema>;
+export type UploadMaterialRequest = z.infer<typeof uploadMaterialSchema>;
+export type MaterialRequest = z.infer<typeof materialSchema>;
+export type DecideMaterialRequest = z.infer<typeof decideMaterialSchema>;
