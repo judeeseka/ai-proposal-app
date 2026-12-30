@@ -1,10 +1,12 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/common/logo";
 import { RoleGate } from "@/components/rbac/role-gate";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import { roleNames } from "@/types/user";
@@ -22,6 +24,12 @@ export function SidebarContent({ account, onNavigate }: Props) {
       <Link href="/dashboard/proposals" onClick={onNavigate} className="flex h-10 items-center rounded-control px-2">
         <Logo />
       </Link>
+      <Button asChild>
+        <Link href="/dashboard/proposals/new" onClick={onNavigate}>
+          <Plus aria-hidden />
+          New proposal
+        </Link>
+      </Button>
       <nav aria-label="Main" className="grid gap-1">
         {navItems.map((item) => {
           const active = isActive(item, pathname);

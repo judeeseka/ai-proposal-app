@@ -20,6 +20,8 @@ Calm, warm, data-first workspace. One orange accent; everything else is quiet.
   --color-warning: #8A5A00;
   --color-warning-soft: #FBF0D5;
   --color-danger: #B42318;
+  --color-info: #1F5AA6;
+  --color-info-soft: #E6EEF9;
   --radius-control: 10px;
   --radius-card: 14px;
 }

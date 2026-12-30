@@ -261,14 +261,14 @@ describe("supporting material", () => {
   });
 
   it("reports conflicts between material and the form", async () => {
-    const conflict = { field: "estimatedPricing", formValue: "$5,000", materialValue: "$8,000", source: "pasted text" };
+    const conflict = { field: "estimatedPricing", formValue: "$5,000", materialValue: "$8,000", source: "M1" };
     ask
       .mockResolvedValueOnce(reply({ items: [label("related")] }))
       .mockResolvedValueOnce(reply({ ...text, conflicts: [conflict] }));
     const p = await draft();
     await p.paste("Budget is $8,000");
     const result = await p.run();
-    expect(result.conflicts).toEqual([conflict]);
+    expect(result.conflicts).toEqual([{ ...conflict, source: "pasted text “Budget is $8,000”" }]);
     expect(result.version.estimatedPricing).toBe("$5,000");
   });
 });

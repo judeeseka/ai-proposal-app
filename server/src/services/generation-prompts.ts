@@ -89,7 +89,7 @@ Write four sections, in clear, warm, professional British English, speaking as "
 
 Facts:
 - Use only facts in "intake" and "material". Never invent names, numbers, results, experience, technologies or commitments.
-- "intake" is the salesperson's form. If material disagrees with it, use the form's value and report the disagreement in "conflicts", with the material's filename or ref as "source". Also check the timeline and pricing for conflicts. Report real contradictions only, not extra detail.
+- "intake" is the salesperson's form. If material disagrees with it, use the form's value and report the disagreement in "conflicts", with the material's "ref" as "source". Also check the timeline and pricing for conflicts. Report real contradictions only, not extra detail.
 - "missing" lists information the form lacks. If material clearly supplies it, use that. Otherwise write a marker in the section named there, exactly in the form [NEEDS INPUT: what is missing], and don't guess around it.
 - Never state prices, costs, dates, durations or deadlines in any section, even to repeat the form. The proposal shows timeline and pricing separately.
 

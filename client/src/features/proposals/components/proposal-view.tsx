@@ -1,0 +1,62 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ErrorState } from "@/components/common/error-state";
+import { PageHeading } from "@/components/common/page-heading";
+import { Skeleton } from "@/components/ui/skeleton";
+import { handleApiError } from "@/lib/handle-api-error";
+import { proposalQueries } from "../api/queries/proposals";
+import { DraftView } from "./draft-view";
+import { IntakeSummary } from "./intake-summary";
+import { MaterialList } from "./material-list";
+import { ProposalEditor } from "./proposal-editor";
+import { ProposalStatus } from "./proposal-status";
+
+export function ProposalView({ id }: { id: string }) {
+  const { data: proposal, error, isFetching, refetch } = useQuery(proposalQueries.detail(id));
+
+  if (!proposal && error) {
+    const { message, referenceId } = handleApiError(error);
+    return (
+      <ErrorState
+        title="This proposal didn't load"
+        message={message}
+        referenceId={referenceId}
+        onRetry={() => refetch()}
+        busy={isFetching}
+      />
+    );
+  }
+
+  if (!proposal) {
+    return (
+      <div role="status" className="grid gap-6">
+        <span className="sr-only">Loading the proposal…</span>
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-96" />
+      </div>
+    );
+  }
+
+  const { companyName, clientName, status } = proposal.version;
+  return (
+    <>
+      <PageHeading
+        title={companyName ?? "Untitled proposal"}
+        description={[clientName, `Owned by ${proposal.ownerName}`].filter(Boolean).join(" · ")}
+        actions={<ProposalStatus status={status} />}
+      />
+      {proposal.canEdit ? (
+        <ProposalEditor proposal={proposal} />
+      ) : (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <div className="grid min-w-0 gap-6">
+            <IntakeSummary intake={proposal.version} />
+            <MaterialList proposal={proposal} />
+          </div>
+          <DraftView proposal={proposal} />
+        </div>
+      )}
+    </>
+  );
+}

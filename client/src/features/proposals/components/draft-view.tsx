@@ -1,0 +1,81 @@
+import type { ReactNode } from "react";
+import { Card } from "@/components/common/card";
+import { Notice } from "@/components/common/notice";
+import { formatCalendarDay } from "@/lib/format-date";
+import type { Proposal, SectionKind } from "../types";
+import { fieldLabels } from "../utils";
+import { DraftText } from "./draft-text";
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-3">
+      <h3 className="font-semibold">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+/** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
+export function DraftView({ proposal: { version, sections, conflicts } }: { proposal: Proposal }) {
+  if (sections.length === 0) {
+    return (
+      <Card title="Draft">
+        <p className="text-ink-muted">Nothing has been generated yet.</p>
+      </Card>
+    );
+  }
+
+  const section = (kind: SectionKind) => {
+    const found = sections.find((item) => item.kind === kind);
+    if (!found) return null;
+    return (
+      <>
+        {found.warnings.map((warning) => (
+          <Notice key={warning.code}>{warning.message}</Notice>
+        ))}
+        <DraftText content={found.content} />
+      </>
+    );
+  };
+
+  return (
+    <Card title="Draft">
+      {conflicts.length > 0 && (
+        <Notice>
+          <p className="font-medium">Supporting material disagrees with the intake. The draft follows the intake.</p>
+          <ul className="mt-1 grid list-disc gap-1 pl-4">
+            {conflicts.map((conflict, i) => (
+              <li key={i}>
+                {fieldLabels[conflict.field]}: “{conflict.formValue}” in the intake, “{conflict.materialValue}” in{" "}
+                {conflict.source}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      <article className="grid gap-6">
+        <header>
+          <p className="text-lg font-semibold wrap-anywhere">Proposal for {version.clientName}</p>
+          <p className="text-[13px] wrap-anywhere text-ink-muted">
+            Prepared by {version.salespersonName}
+            {version.dateOfCall && ` · ${formatCalendarDay(version.dateOfCall)}`}
+          </p>
+        </header>
+        <Part title="1. Introduction">{section("introduction")}</Part>
+        <Part title="2. Proposed solution">
+          <h4 className="font-medium">Project scope</h4>
+          {section("project_scope")}
+          <h4 className="font-medium">Recommended approach</h4>
+          {section("recommended_approach")}
+        </Part>
+        <Part title="3. Deliverables">{section("deliverables")}</Part>
+        <Part title="4. Timeline">
+          <DraftText content={version.proposedTimeline ?? "[NEEDS INPUT: timeline]"} />
+        </Part>
+        <Part title="5. Pricing">
+          <DraftText content={version.estimatedPricing ?? "[NEEDS INPUT: pricing]"} />
+        </Part>
+      </article>
+    </Card>
+  );
+}

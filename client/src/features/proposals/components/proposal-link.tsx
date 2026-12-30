@@ -1,0 +1,19 @@
+import Link from "next/link";
+import { InitialAvatar } from "@/components/common/initial-avatar";
+import type { ProposalSummary } from "../types";
+
+/** The first column of the table and the top of each card. */
+export function ProposalLink({ proposal: { id, companyName, clientName } }: { proposal: ProposalSummary }) {
+  const name = companyName ?? "Untitled proposal";
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <InitialAvatar name={name} />
+      <div className="min-w-0">
+        <Link href={`/dashboard/proposals/${id}`} className="font-medium wrap-anywhere hover:underline">
+          {name}
+        </Link>
+        <p className="text-xs wrap-anywhere text-ink-muted">{clientName ?? "No client name yet"}</p>
+      </div>
+    </div>
+  );
+}

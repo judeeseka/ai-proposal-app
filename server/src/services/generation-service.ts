@@ -154,12 +154,23 @@ async function labelMaterials(run: Run, signal: AbortSignal): Promise<Material[]
   return run.materials.map((item) => ({ ...item, ...labels.get(item.id) }));
 }
 
-async function saveDraft(run: Run, { conflicts, ...texts }: Draft, materials: Material[]) {
-  const warnings = findWarnings({ conflicts, ...texts }, run.version, materials.filter(isUsed));
+/** Claude cites material by reference. People need its name. */
+function nameSource(source: string, used: Material[]) {
+  const item = used.find((_, i) => materialRef(i) === source.trim());
+  if (!item) return "supporting material";
+  if (item.filename) return item.filename;
+  const words = item.extractedText.split(/\s+/);
+  return `pasted text “${words.slice(0, 5).join(" ").slice(0, 60)}${words.length > 5 ? "…" : ""}”`;
+}
+
+async function saveDraft(run: Run, draft: Draft, materials: Material[]) {
+  const used = materials.filter(isUsed);
+  const conflicts = draft.conflicts.map((conflict) => ({ ...conflict, source: nameSource(conflict.source, used) }));
+  const warnings = findWarnings(draft, run.version, used);
   const rows = (Object.keys(kinds) as DraftSection[]).map((name) => ({
     versionId: run.version.id,
     kind: kinds[name],
-    content: texts[name],
+    content: draft[name],
     warnings: warnings[name],
   }));
   await db.transaction(async (tx) => {

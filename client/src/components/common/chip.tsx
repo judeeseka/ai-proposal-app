@@ -5,6 +5,9 @@ const tones = {
   neutral: "bg-muted-surface text-ink-muted",
   success: "bg-muted-surface text-success",
   warning: "bg-warning-soft text-warning",
+  accent: "bg-accent-soft text-accent-strong",
+  info: "bg-info-soft text-info",
+  danger: "bg-muted-surface text-danger",
 };
 
 export function Chip({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) {

@@ -18,6 +18,8 @@
   --color-warning: #8a5a00;
   --color-warning-soft: #fbf0d5;
   --color-danger: #b42318;
+  --color-info: #1f5aa6;
+  --color-info-soft: #e6eef9;
   --radius-control: 10px;
   --radius-card: 14px;
 }
