@@ -70,7 +70,7 @@ An approver cannot approve a proposal they wrote.
 | Pricing                  | `estimated_pricing`    | No, required to submit |
 
 - FR-4: Salespeople can save an incomplete intake as a draft.
-- FR-5: They can paste text or upload supporting material (TXT, MD or PDF, up to 5 MB each).
+- FR-5: They can paste text or upload supporting material (TXT, MD or PDF, up to 4 MB each and 100,000 characters of text, with at most 10 items and 300,000 characters per proposal).
 - FR-5a: Files with no extractable text, such as scanned PDFs, are rejected with a clear message.
 - FR-5b: Before generation, Claude labels each item related, partly related or unrelated to the client and project, gives a reason and flags other client names. The salesperson keeps or removes flagged items.
 
@@ -165,10 +165,10 @@ React and Express are the base. The other choices are suggestions and can be cha
 | Frontend | Next.js, Typescript                                                                                       |
 | Backend  | Express.js REST API + typescript                                                                          |
 | Database | PostgreSQL, DrizzleORM                                                                                    |
-| AI       | Claude API, model set by configuration (e.g. `claude-sonnet-5-6`), JSON output validated against a schema |
+| AI       | Claude API, model set by configuration (`claude-sonnet-5-5` or `claude-haiku-5-5`), JSON output validated against a schema |
 | Email    | Ensend(ensend.co), template found at client-email-template.md file                                        |
 | PDF      | @react-pdf/renderer on the Express server, generated on download from the approved version                |
-| Hosting  | Render - Express<br>Neon - PostgreSQL                                                                     |
+| Hosting  | Vercel - Next.js<br>Render - Express<br>Neon - PostgreSQL                                                                     |
 
 **Core data:** users, proposals, proposal versions, sections, supporting files, approvals, client links, email deliveries, activity logs and generation logs.
 

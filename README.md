@@ -2,11 +2,11 @@
 
 Turns sales call notes into client proposals: Claude drafts, a salesperson edits, an approver signs off and the client responds. See [docs/PRD.md](docs/PRD.md) for the full brief.
 
-**Status:** milestone 1 of 6 (accounts, roles and data model).
+**Status:** milestone 2 of 6 (intake and Claude generation).
 
 ## Set up
 
-You need Node.js 22 or later, a Neon database and an Ensend project.
+You need Node.js 22 or later, a Neon database, an Ensend project and a Claude API key.
 
 1. Install packages: `npm install`
 2. Copy `server/.env.example` to `server/.env` and fill it in. An Ensend sandbox secret captures emails without delivering them.
@@ -26,6 +26,7 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 | `npm test` | Runs the server tests on an in-process PostgreSQL; no setup needed |
 | `npm run typecheck` | Checks types in both packages |
 | `npm run lint` | Runs ESLint |
+| `npm run compare:models -w server` | Runs sample cases through both Claude models and prints quality checks, time and cost. Uses your API key |
 | `npm run build` | Builds both packages |
 | `npm run db:generate -w server` | Creates a migration after a change to `server/src/db/schema.ts` |
 
@@ -37,8 +38,17 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 
 Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.md`.
 
+## Generating a draft
+
+Generation runs in the background on Express, and the page checks for progress. New supporting material is checked for relevance first, and anything doubtful waits for the salesperson's decision. A run stops after 90 seconds, and each person can start 10 every 15 minutes. Every Claude call is recorded in `generation_logs`.
+
+`CLAUDE_MODEL` in `server/.env` chooses `claude-sonnet-5-5` or `claude-haiku-5-5`.
+
 ## Deploying
 
+- The client runs on Vercel and Express on Render. Keep Express to one instance: rate limits and active runs live in its memory.
+- Vercel refuses request bodies over about 4.5 MB, which is why uploads stop at 4 MB.
+- `APP_URL` must be the client's production address. Vercel preview deployments use other addresses, so Express refuses changes made from them.
 - Set the same `API_KEY` for both apps, and give Express's address to the client as `API_URL`.
 - Sign-in limits count failures per visitor address, which the client reads from `x-forwarded-for`. Check that the host sets that header itself. If it uses another one, name it in `CLIENT_IP_HEADER`.
 - `/api/health` needs no API key, so the host can use it for health checks.
