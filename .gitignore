@@ -4,6 +4,7 @@ dist/
 next-env.d.ts
 *.tsbuildinfo
 coverage/
+comparison-output/
 .env*
 !.env.example
 *.log
