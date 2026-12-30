@@ -1,11 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { safeReturnPath } from "@/lib/return-path";
 import { toastError } from "@/lib/toast-error";
 import { login, logout, setPassword } from "../api/client";
 
 export function useLogin() {
   const router = useRouter();
-  return useMutation({ mutationFn: login, onSuccess: () => router.replace("/dashboard/proposals") });
+  return useMutation({
+    mutationFn: login,
+    onSuccess: () => {
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(safeReturnPath(next) ?? "/dashboard/proposals");
+    },
+  });
 }
 
 export function useLogout() {
