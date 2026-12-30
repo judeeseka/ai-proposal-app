@@ -11,7 +11,12 @@ export const statuses = {
   declined: { label: "Declined", tone: "danger" },
 } as const;
 
-export function ProposalStatus({ status }: { status: Status }) {
+export function ProposalStatus({ status, sendFailed }: { status: Status; sendFailed: boolean }) {
   const { label, tone } = statuses[status];
-  return <Chip tone={tone}>{label}</Chip>;
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      <Chip tone={tone}>{label}</Chip>
+      {sendFailed && <Chip tone="danger">Send failed</Chip>}
+    </span>
+  );
 }

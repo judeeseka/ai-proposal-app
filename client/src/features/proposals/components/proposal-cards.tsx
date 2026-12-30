@@ -11,7 +11,7 @@ export function ProposalCards({ proposals }: { proposals: ProposalSummary[] }) {
         <li key={proposal.id} className="grid gap-3 p-4">
           <ProposalLink proposal={proposal} />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <ProposalStatus status={proposal.status} />
+            <ProposalStatus status={proposal.status} sendFailed={proposal.sendFailed} />
             <span className="text-xs text-ink-muted">Updated {formatDay(proposal.updatedAt)}</span>
           </div>
           <div className="flex flex-wrap justify-between gap-2 text-ink-muted">

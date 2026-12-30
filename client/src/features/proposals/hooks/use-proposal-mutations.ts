@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { approvalQueries } from "@/features/approvals";
+import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
+import { downloadPdf } from "@/lib/download-pdf";
 import { toastError } from "@/lib/toast-error";
 import {
   chooseText,
@@ -9,16 +11,19 @@ import {
   decideApproval,
   decideMaterial,
   deleteMaterial,
+  endLink,
   generateDraft,
+  getProposalPdf,
   pasteMaterial,
   regenerateSection,
+  sendProposal,
   submitProposal,
   updateIntake,
   updateSection,
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { Decision, SectionKind } from "../types";
+import type { Decision, Proposal, SectionKind } from "../types";
 import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -126,6 +131,40 @@ export function useDecideApproval(id: string, approvalId: string) {
       reportNotifications(decision === "approved" ? "Proposal approved." : "Returned for changes.", notifications),
     onError: toastError,
     onSettled: useRefreshApprovals(),
+  });
+}
+
+export function useSendProposal(id: string) {
+  const refresh = useRefreshProposals();
+  const { keyFor, settle } = useIdempotencyKey();
+  return useMutation({
+    mutationFn: () => sendProposal(id, keyFor(id)),
+    // The panel shows why a send failed, and keeps showing it.
+    onSuccess: ({ status }) => {
+      if (status === "sent") toast.success("Proposal sent.");
+      if (status === "failed") toast.error("The proposal didn't send. You can try again.");
+    },
+    onError: toastError,
+    onSettled: (_data, error) => {
+      settle(error);
+      return refresh();
+    },
+  });
+}
+
+export function useEndLink(id: string) {
+  return useMutation({
+    mutationFn: () => endLink(id),
+    onSuccess: () => toast.success("The client's link has ended."),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useDownloadPdf({ id, version }: Proposal) {
+  return useMutation({
+    mutationFn: () => downloadPdf(getProposalPdf(id, version.versionNumber), version.companyName),
+    onError: toastError,
   });
 }
 

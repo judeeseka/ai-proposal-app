@@ -24,6 +24,8 @@ export type Intake = {
 export type ProposalSummary = Pick<Intake, "companyName" | "clientName" | "estimatedPricing"> & {
   id: string;
   status: ProposalStatus;
+  /** Approved, but the last attempt to email it failed. */
+  sendFailed: boolean;
   ownerName: string;
   updatedAt: string;
 };
@@ -87,6 +89,15 @@ export type Decision = "approved" | "changes_requested";
 /** How many people were emailed about a change. The change is saved either way. */
 export type Notifications = { sent: number; failed: number; errorRef: string | null };
 
+/** Sending one version to the client, and what came of it. */
+export type Delivery = {
+  lastSend: { status: "pending" | "sent" | "failed"; error: string | null; errorRef: string | null } | null;
+  /** The last link that reached the client. */
+  link: { state: "live" | "expired" | "ended"; expiresAt: string; sentAt: string } | null;
+  response: { decision: "accepted" | "declined"; comment: string | null; decidedAt: string } | null;
+};
+export type SendResult = { status: "pending" | "sent" | "failed"; error?: string | null; errorRef?: string | null };
+
 export type VersionSummary = { versionNumber: number; status: ProposalStatus; createdAt: string };
 
 export type Proposal = {
@@ -96,6 +107,12 @@ export type Proposal = {
   /** The owner can copy this version into a new draft. */
   canRevise: boolean;
   canApprove: boolean;
+  /** The owner can email it to the client, the first time or again. */
+  canSend: boolean;
+  delivery: Delivery | null;
+  hasPdf: boolean;
+  /** Fixed wording that ends every proposal. */
+  nextSteps: string;
   /** What stops the owner from submitting it (FR-14). */
   blockers: string[];
   /** False when nobody else could approve it. */

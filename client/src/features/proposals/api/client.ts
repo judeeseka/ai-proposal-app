@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Decision, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind } from "../types";
+import type { Decision, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult } from "../types";
 import type { IntakeForm } from "../utils";
 
 export const listProposals = async (cursor?: string, status?: ProposalStatus) =>
@@ -58,6 +58,21 @@ export const submitProposal = async (id: string) =>
 /** Names the submission that was read, so a newer one can't be approved unseen. */
 export const decideApproval = async (id: string, body: { approvalId: string; decision: Decision; comment: string }) =>
   (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/decision`, body)).data.notifications;
+
+/** The key stops a retry from emailing the client twice. */
+export const sendProposal = async (id: string, idempotencyKey: string) =>
+  (
+    await apiClient.post<{ delivery: SendResult }>(`/proposals/${id}/send`, undefined, {
+      headers: { "Idempotency-Key": idempotencyKey },
+    })
+  ).data.delivery;
+
+export const endLink = async (id: string) => {
+  await apiClient.post(`/proposals/${id}/link/revoke`);
+};
+
+export const getProposalPdf = (id: string, version: number) =>
+  apiClient.get<Blob>(`/proposals/${id}/pdf`, { params: { version }, responseType: "blob" });
 
 export const createVersion = async (id: string) =>
   (await apiClient.post<{ versionNumber: number }>(`/proposals/${id}/versions`)).data;

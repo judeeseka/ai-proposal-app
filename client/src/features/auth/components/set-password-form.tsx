@@ -10,10 +10,10 @@ import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLinkToken } from "@/hooks/use-link-token";
 import { handleApiError } from "@/lib/handle-api-error";
 import { passwordLinkQuery } from "../api/queries/password-link";
 import { useSetPassword } from "../hooks/use-auth-mutations";
-import { useLinkToken } from "../hooks/use-link-token";
 import { type PasswordForm, passwordFormSchema } from "../utils";
 import { PasswordFields } from "./password-fields";
 

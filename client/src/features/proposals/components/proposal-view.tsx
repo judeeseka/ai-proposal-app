@@ -8,9 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { handleApiError } from "@/lib/handle-api-error";
 import { proposalQueries } from "../api/queries/proposals";
 import { ApprovalHistory } from "./approval-history";
+import { DeliveryPanel } from "./delivery-panel";
 import { DraftView } from "./draft-view";
 import { IntakeSummary } from "./intake-summary";
 import { MaterialList } from "./material-list";
+import { PdfButton } from "./pdf-button";
 import { ProposalEditor } from "./proposal-editor";
 import { ProposalStatus } from "./proposal-status";
 import { ReturnedNotice } from "./returned-notice";
@@ -51,10 +53,19 @@ export function ProposalView({ id }: { id: string }) {
       <PageHeading
         title={companyName ?? "Untitled proposal"}
         description={[clientName, `Owned by ${proposal.ownerName}`].filter(Boolean).join(" · ")}
-        actions={<ProposalStatus status={status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <ProposalStatus
+              status={status}
+              sendFailed={status === "approved" && proposal.delivery?.lastSend?.status === "failed"}
+            />
+            {proposal.hasPdf && <PdfButton proposal={proposal} />}
+          </div>
+        }
       />
       <VersionBar proposal={proposal} />
       {status === "changes_requested" && submission && <ReturnedNotice approval={submission} />}
+      {proposal.hasPdf && proposal.delivery && <DeliveryPanel proposal={proposal} delivery={proposal.delivery} />}
       {proposal.canEdit ? (
         <ProposalEditor key={proposal.version.versionNumber} proposal={proposal} />
       ) : (

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/common/card";
+import { DraftText } from "@/components/common/draft-text";
 import { Notice } from "@/components/common/notice";
 import { formatCalendarDay } from "@/lib/format-date";
 import type { Proposal, Section, SectionKind } from "../types";
 import { fieldLabels, sectionLabels } from "../utils";
-import { DraftText } from "./draft-text";
 import { SectionText } from "./section-text";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -30,7 +30,7 @@ const readOnly = ({ content, warnings, outdated }: Section) => (
 );
 
 /** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
-export function DraftView({ proposal: { version, sections, conflicts }, renderSection = readOnly }: Props) {
+export function DraftView({ proposal: { version, sections, conflicts, nextSteps }, renderSection = readOnly }: Props) {
   if (sections.length === 0) {
     return (
       <Card title="Draft">
@@ -80,6 +80,9 @@ export function DraftView({ proposal: { version, sections, conflicts }, renderSe
         </Part>
         <Part title="5. Pricing">
           <DraftText content={version.estimatedPricing ?? "[NEEDS INPUT: pricing]"} />
+        </Part>
+        <Part title="6. Next steps">
+          <DraftText content={nextSteps} />
         </Part>
       </article>
     </Card>

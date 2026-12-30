@@ -23,7 +23,7 @@ export function ProposalTable({ proposals }: { proposals: ProposalSummary[] }) {
               <ProposalLink proposal={proposal} />
             </TableCell>
             <TableCell>
-              <ProposalStatus status={proposal.status} />
+              <ProposalStatus status={proposal.status} sendFailed={proposal.sendFailed} />
             </TableCell>
             <TableCell className="wrap-anywhere">{proposal.ownerName}</TableCell>
             <TableCell className="whitespace-nowrap">{formatDay(proposal.updatedAt)}</TableCell>
