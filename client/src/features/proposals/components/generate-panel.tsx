@@ -7,16 +7,18 @@ import { FormError } from "@/components/common/form-error";
 import { Notice } from "@/components/common/notice";
 import { Button } from "@/components/ui/button";
 import type { Proposal } from "../types";
-import { needsDecision } from "../utils";
+import { needsDecision, sectionLabels } from "../utils";
 
 type Props = { proposal: Proposal; starting: boolean; saving: boolean; error: unknown; onGenerate: (replace: boolean) => void };
 
 export function GeneratePanel({ proposal, starting, saving, error, onGenerate }: Props) {
-  const { run, sections, materials, outdated } = proposal;
+  const { run, sections, materials } = proposal;
   const running = run?.status === "running";
   const undecided = materials.filter(needsDecision).length;
   const hasDraft = sections.length > 0;
-  const failed = run?.status === "failed";
+  const failed = run?.status === "failed" && run.section === null;
+  const outdated = sections.some((section) => section.outdated);
+  const edited = sections.filter((section) => section.edited).map(({ kind }) => sectionLabels[kind]);
   const label = hasDraft ? "Generate again" : failed ? "Try again" : "Generate draft";
 
   const button = (onClick?: () => void) => (
@@ -35,7 +37,9 @@ export function GeneratePanel({ proposal, starting, saving, error, onGenerate }:
     <Card title="Generate" description="Claude writes the text. Timeline and pricing always come from your intake.">
       {/* Stays mounted so screen readers announce each change. */}
       <div role="status" className="empty:hidden">
-        {running || starting ? (
+        {running && run.section ? (
+          <p>Rewriting {sectionLabels[run.section].toLowerCase()}. The rest of the draft stays as it is.</p>
+        ) : running || starting ? (
           <p className="flex items-start gap-2">
             <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-accent" />
             Writing the draft. This can take up to 90 seconds, and you can leave this page.
@@ -48,8 +52,8 @@ export function GeneratePanel({ proposal, starting, saving, error, onGenerate }:
         ) : run?.status === "needs_review" ? (
           <p>All material is decided. You can generate now.</p>
         ) : outdated && !failed ? (
-          <Notice>The intake or material changed after this draft was written.</Notice>
-        ) : run?.status === "succeeded" ? (
+          <Notice>The intake or material changed after some of this text was written. Check the sections marked below.</Notice>
+        ) : run?.status === "succeeded" && !run.section ? (
           <p className="text-ink-muted">The draft is ready. Read it carefully before you use it.</p>
         ) : null}
       </div>
@@ -69,6 +73,8 @@ export function GeneratePanel({ proposal, starting, saving, error, onGenerate }:
           trigger={button()}
         >
           All four sections will be written again. The current text is kept only if generation fails.
+          {edited.length > 0 && ` You will lose your own edits to: ${edited.join(", ")}.`} To change one section, use
+          Regenerate beside it instead.
         </ConfirmDialog>
       ) : (
         button(() => onGenerate(false))

@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/common/card";
 import { Notice } from "@/components/common/notice";
 import { formatCalendarDay } from "@/lib/format-date";
-import type { Proposal, SectionKind } from "../types";
-import { fieldLabels } from "../utils";
+import type { Proposal, Section, SectionKind } from "../types";
+import { fieldLabels, sectionLabels } from "../utils";
 import { DraftText } from "./draft-text";
+import { SectionText } from "./section-text";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -15,8 +16,16 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+type Props = {
+  proposal: Proposal;
+  /** Replaces the plain text with something the owner can change. */
+  renderSection?: (section: Section) => ReactNode;
+};
+
+const readOnly = ({ content, warnings }: Section) => <SectionText content={content} warnings={warnings} />;
+
 /** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
-export function DraftView({ proposal: { version, sections, conflicts } }: { proposal: Proposal }) {
+export function DraftView({ proposal: { version, sections, conflicts }, renderSection = readOnly }: Props) {
   if (sections.length === 0) {
     return (
       <Card title="Draft">
@@ -27,15 +36,7 @@ export function DraftView({ proposal: { version, sections, conflicts } }: { prop
 
   const section = (kind: SectionKind) => {
     const found = sections.find((item) => item.kind === kind);
-    if (!found) return null;
-    return (
-      <>
-        {found.warnings.map((warning) => (
-          <Notice key={warning.code}>{warning.message}</Notice>
-        ))}
-        <DraftText content={found.content} />
-      </>
-    );
+    return found && renderSection(found);
   };
 
   return (
@@ -63,9 +64,9 @@ export function DraftView({ proposal: { version, sections, conflicts } }: { prop
         </header>
         <Part title="1. Introduction">{section("introduction")}</Part>
         <Part title="2. Proposed solution">
-          <h4 className="font-medium">Project scope</h4>
+          <h4 className="font-medium">{sectionLabels.project_scope}</h4>
           {section("project_scope")}
-          <h4 className="font-medium">Recommended approach</h4>
+          <h4 className="font-medium">{sectionLabels.recommended_approach}</h4>
           {section("recommended_approach")}
         </Part>
         <Part title="3. Deliverables">{section("deliverables")}</Part>

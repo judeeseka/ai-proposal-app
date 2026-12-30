@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { ErrorState } from "@/components/common/error-state";
 import { PageHeading } from "@/components/common/page-heading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,9 +12,11 @@ import { IntakeSummary } from "./intake-summary";
 import { MaterialList } from "./material-list";
 import { ProposalEditor } from "./proposal-editor";
 import { ProposalStatus } from "./proposal-status";
+import { VersionBar } from "./version-bar";
 
 export function ProposalView({ id }: { id: string }) {
-  const { data: proposal, error, isFetching, refetch } = useQuery(proposalQueries.detail(id));
+  const version = useSearchParams().get("version") ?? undefined;
+  const { data: proposal, error, isFetching, refetch } = useQuery(proposalQueries.detail(id, version));
 
   if (!proposal && error) {
     const { message, referenceId } = handleApiError(error);
@@ -46,13 +49,15 @@ export function ProposalView({ id }: { id: string }) {
         description={[clientName, `Owned by ${proposal.ownerName}`].filter(Boolean).join(" · ")}
         actions={<ProposalStatus status={status} />}
       />
+      <VersionBar proposal={proposal} />
       {proposal.canEdit ? (
-        <ProposalEditor proposal={proposal} />
+        <ProposalEditor key={proposal.version.versionNumber} proposal={proposal} />
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <div className="grid min-w-0 gap-6">
             <IntakeSummary intake={proposal.version} />
-            <MaterialList proposal={proposal} />
+            {/* Material belongs to the proposal, so it says nothing about an older version. */}
+            {proposal.isLatest && <MaterialList proposal={proposal} />}
           </div>
           <DraftView proposal={proposal} />
         </div>

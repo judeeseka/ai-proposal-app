@@ -2,15 +2,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { toastError } from "@/lib/toast-error";
 import {
+  chooseText,
   createProposal,
+  createVersion,
   decideMaterial,
   deleteMaterial,
   generateDraft,
   pasteMaterial,
+  regenerateSection,
   updateIntake,
+  updateSection,
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
+import type { SectionKind } from "../types";
 import type { IntakeForm } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -65,6 +70,40 @@ export function useDeleteMaterial(id: string) {
 export function useGenerateDraft(id: string) {
   return useMutation({
     mutationFn: (replace: boolean) => generateDraft(id, replace),
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useUpdateSection(id: string, kind: SectionKind) {
+  return useMutation({
+    mutationFn: ({ content, revision }: { content: string; revision: number }) =>
+      updateSection(id, kind, content, revision),
+    onSuccess: () => toast.success("Section saved."),
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useRegenerateSection(id: string, kind: SectionKind) {
+  return useMutation({
+    mutationFn: (instruction: string) => regenerateSection(id, kind, instruction),
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useChooseText(id: string, kind: SectionKind) {
+  return useMutation({
+    mutationFn: ({ choice, revision }: { choice: "keep" | "discard"; revision: number }) =>
+      chooseText(id, kind, choice, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useCreateVersion(id: string) {
+  return useMutation({
+    mutationFn: () => createVersion(id),
+    onSuccess: ({ versionNumber }) => toast.success(`Version ${versionNumber} is ready to edit.`),
+    onError: toastError,
     onSettled: useRefreshProposals(),
   });
 }

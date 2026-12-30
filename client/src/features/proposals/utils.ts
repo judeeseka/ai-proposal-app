@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Intake, Material } from "./types";
+import type { Intake, Material, Proposal, SectionKind } from "./types";
 
 /** When a field must be filled in. It never blocks saving a draft (FR-4). */
 type Need = "generate" | "flagged" | "submit" | "send";
@@ -65,3 +65,39 @@ export const isUsed = (item: Material) =>
   item.kept ?? (item.relevance === "related" && !item.otherClients?.length);
 
 export const needsDecision = (item: Material) => item.kept === null && item.relevance !== null && !isUsed(item);
+
+/** In template order. */
+export const sectionLabels: Record<SectionKind, string> = {
+  introduction: "Introduction",
+  project_scope: "Project scope",
+  recommended_approach: "Recommended approach",
+  deliverables: "Deliverables",
+};
+const sectionOrder = Object.keys(sectionLabels) as SectionKind[];
+
+export const sectionFormSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "A section can't be empty.")
+    .max(6000, "A section can have up to 6,000 characters."),
+});
+
+export const instructionFormSchema = z.object({
+  instruction: z.string().trim().max(1000, "An instruction can have up to 1,000 characters."),
+});
+
+const hasMarker = (content: string) => /\[NEEDS INPUT:/.test(content);
+
+/** What must be settled before the proposal can be submitted (FR-14). */
+export function findBlockers({ version, sections }: Pick<Proposal, "version" | "sections">) {
+  const inOrder = sectionOrder.flatMap((kind) => sections.filter((section) => section.kind === kind));
+  return [
+    ...inOrder.flatMap(({ kind, content, candidateContent }) => [
+      ...(hasMarker(content) ? [`${sectionLabels[kind]} is missing information. Look for the highlighted marker.`] : []),
+      ...(candidateContent !== null ? [`${sectionLabels[kind]} has new text. Keep it or keep the current text.`] : []),
+    ]),
+    ...(version.proposedTimeline ? [] : ["Timeline is empty in the intake."]),
+    ...(version.estimatedPricing ? [] : ["Pricing is empty in the intake."]),
+  ];
+}

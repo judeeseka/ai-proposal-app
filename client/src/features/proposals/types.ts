@@ -45,25 +45,47 @@ export type Material = {
 
 export type SectionKind = "introduction" | "project_scope" | "recommended_approach" | "deliverables";
 
-export type Section = { kind: SectionKind; content: string; warnings: { code: string; message: string }[] };
+type Warning = { code: string; message: string };
+
+export type Section = {
+  kind: SectionKind;
+  content: string;
+  warnings: Warning[];
+  /** Regenerated text waiting for a choice. */
+  candidateContent: string | null;
+  candidateWarnings: Warning[];
+  edited: boolean;
+  outdated: boolean;
+  /** Sent back with each change, so an old page can't overwrite newer text. */
+  revision: number;
+};
 
 export type Run = {
   id: string;
   status: "running" | "needs_review" | "succeeded" | "failed";
+  /** Null when the run writes the whole draft. */
+  section: SectionKind | null;
+  instruction: string | null;
   error: string | null;
   errorRef: string | null;
 };
 
 export type Conflict = { field: keyof Intake; formValue: string; materialValue: string; source: string };
 
+export type VersionSummary = { versionNumber: number; status: ProposalStatus; createdAt: string };
+
 export type Proposal = {
   id: string;
   ownerName: string;
   canEdit: boolean;
+  /** The owner can copy this version into a new draft. */
+  canRevise: boolean;
+  isLatest: boolean;
   version: Intake & { status: ProposalStatus; versionNumber: number };
+  /** Newest first. */
+  versions: VersionSummary[];
   sections: Section[];
   materials: Material[];
   run: Run | null;
   conflicts: Conflict[];
-  outdated: boolean;
 };

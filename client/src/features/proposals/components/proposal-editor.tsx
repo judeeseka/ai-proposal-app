@@ -11,10 +11,12 @@ import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useGenerateDraft, useUpdateIntake } from "../hooks/use-proposal-mutations";
 import type { Proposal } from "../types";
 import { type IntakeForm, intakeFields, intakeFormSchema, toForm } from "../utils";
+import { BlockerList } from "./blocker-list";
 import { DraftView } from "./draft-view";
 import { GeneratePanel } from "./generate-panel";
 import { IntakeFields } from "./intake-fields";
 import { MaterialList } from "./material-list";
+import { SectionPanel } from "./section-panel";
 
 export function ProposalEditor({ proposal }: { proposal: Proposal }) {
   const save = useUpdateIntake(proposal.id);
@@ -38,18 +40,26 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
     ),
   );
 
-  const start = (replace: boolean) =>
-    form.handleSubmit(async (values) => {
+  /** Claude reads the saved intake, so save it first. Problems are shown on the form. */
+  const prepareIntake = async () => {
+    let ready = false;
+    await form.handleSubmit(async (values) => {
       const missing = intakeFields.filter(({ name, need }) => need === "generate" && !values[name]);
       for (const { name, label } of missing) form.setError(name, { message: `${label} is needed to generate a draft.` });
       if (missing[0]) return form.setFocus(missing[0].name);
       try {
         if (isDirty) await saveIntake(values);
-        await generate.mutateAsync(replace);
+        ready = true;
       } catch {
         // Shown by FormError.
       }
     })();
+    return ready;
+  };
+
+  const start = async (replace: boolean) => {
+    if (await prepareIntake()) generate.mutate(replace);
+  };
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -78,7 +88,18 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
           error={generate.error}
           onGenerate={start}
         />
-        <DraftView proposal={proposal} />
+        <BlockerList proposal={proposal} />
+        <DraftView
+          proposal={proposal}
+          renderSection={(section) => (
+            <SectionPanel
+              proposal={proposal}
+              section={section}
+              disabled={locked || save.isPending}
+              onBeforeRegenerate={prepareIntake}
+            />
+          )}
+        />
       </div>
     </div>
   );
