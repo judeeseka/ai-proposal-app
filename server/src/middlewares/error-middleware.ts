@@ -51,7 +51,5 @@ export const errorMiddleware: ErrorRequestHandler = (error, req, res, next) => {
   else logger.error({ ...entry, error: describeError(error) }, "Request failed");
 
   if (res.headersSent) return next(error);
-  res.status(appError.statusCode).json({
-    error: { code: appError.errorCode, message: appError.message, referenceId },
-  });
+  res.status(appError.statusCode).json({ error: appError.message, referenceId });
 };

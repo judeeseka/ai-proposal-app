@@ -11,7 +11,7 @@ export default defineConfig({
       DATABASE_URL: "postgres://unused.invalid/test",
       DATABASE_URL_DIRECT: "",
       APP_URL: "http://localhost:3000",
-      TRUST_PROXY_HOPS: "1",
+      API_KEY: "test-api-key-that-is-long-enough-to-pass",
       ENSEND_SECRET: "unused",
       ENSEND_SENDER_ADDRESS: "test@example.com",
       ENSEND_SENDER_NAME: "Koya Talent",

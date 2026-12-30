@@ -13,7 +13,7 @@ export function LogoutButton() {
       // A full load clears any signed-in pages Next.js kept in memory.
       window.location.assign("/login");
     } catch (caught) {
-      if (toApiError(caught).code !== "unauthenticated") setLabel("Log out failed. Try again");
+      if (toApiError(caught).code !== "401") setLabel("Log out failed. Try again");
     }
   }
 

@@ -33,7 +33,7 @@ describe("GET /api/proposals/:id", () => {
     const hidden = await t.get(path, colleague.cookie);
     const missing = await t.get(`/api/proposals/${crypto.randomUUID()}`, colleague.cookie);
     expect([hidden.status, missing.status]).toEqual([404, 404]);
-    expect(hidden.body.error.message).toBe(missing.body.error.message);
+    expect(hidden.body.error).toBe(missing.body.error);
     expect((await t.get("/api/proposals/not-an-id", owner.cookie)).status).toBe(400);
   });
 });

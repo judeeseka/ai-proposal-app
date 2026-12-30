@@ -22,11 +22,11 @@ export async function api<T = void>(path: string, body?: object): Promise<T> {
   }
   const data = await response.json().catch(() => undefined);
   if (response.ok) return data as T;
-  if (data?.error?.code === "unauthenticated") window.location.assign("/login");
+  if (response.status === 401 && path !== "/auth/login") window.location.assign("/login");
   throw new ApiError(
-    data?.error?.code ?? "unknown",
-    data?.error?.message ?? "The server didn't respond as expected. Please try again.",
-    data?.error?.referenceId,
+    String(response.status),
+    data?.error ?? "The server didn't respond as expected. Please try again.",
+    data?.referenceId,
   );
 }
 

@@ -60,7 +60,7 @@ describe("invites", () => {
     const body = { name: "Copy", email: approver.user.email.toUpperCase(), role: "salesperson" };
     const res = await t.post("/api/users", body, approver.cookie);
     expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe("email_taken");
+    expect(res.body.error).toMatch(/already has an account/);
   });
 
   it("records a failed email and lets the approver retry", async () => {
@@ -123,7 +123,8 @@ describe("deactivation", () => {
 
   it("refuses your own account", async () => {
     const res = await t.post(`/api/users/${approver.user.id}/deactivate`, {}, approver.cookie);
-    expect(res.body.error.code).toBe("own_account");
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/your own account/);
   });
 
   it("refuses the last active approver, even from an approver deactivated mid-request", async () => {

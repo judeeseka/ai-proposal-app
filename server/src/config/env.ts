@@ -15,7 +15,8 @@ const envSchema = z
     /** Used by migrations only. */
     DATABASE_URL_DIRECT: z.string().optional(),
     APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin),
-    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+    /** Shared with the Next.js server, the only caller Express accepts. */
+    API_KEY: z.string().min(32, "must be at least 32 characters"),
     ENSEND_SECRET: z.string().min(1),
     ENSEND_SENDER_ADDRESS: z.email(),
     ENSEND_SENDER_NAME: z.string().min(1).default("Koya Talent"),

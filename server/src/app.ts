@@ -1,8 +1,8 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
-import { env } from "./config/env.js";
 import { getHealth } from "./controllers/health-controller.js";
+import { requireApiKey } from "./middlewares/api-key-middleware.js";
 import { errorMiddleware, unknownRoute } from "./middlewares/error-middleware.js";
 import { requireOrigin } from "./middlewares/origin-middleware.js";
 import { authRoutes } from "./routes/auth-routes.js";
@@ -11,14 +11,15 @@ import { userRoutes } from "./routes/user-routes.js";
 
 export const app = express();
 
-app.set("trust proxy", env.TRUST_PROXY_HOPS);
 app.use(helmet());
 app.use("/api", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+// Outside the key check so the host can probe it.
 app.get("/api/health", getHealth);
 
+app.use(requireApiKey);
 app.use(requireOrigin);
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
