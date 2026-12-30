@@ -4,14 +4,16 @@ import { proposals, proposalVersions, sections, supportingFiles, users } from ".
 import { ConflictError, ForbiddenError, NotFoundError } from "../utils/errors/http-error.js";
 import type { Intake, ListProposalsRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
+import { findApprovers, listApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
-import { canEdit, canRevise, canView } from "./proposal-policy.js";
+import { canApprove, canEdit, canRevise, canView, isEditable } from "./proposal-policy.js";
+import { findBlockers } from "./submission-checks.js";
 
 const PAGE_SIZE = 20;
 
-async function findProposal(tx: Db, user: SessionUser, id: string) {
+export async function findProposal(tx: Db, user: SessionUser, id: string) {
   const [proposal] = await tx.select().from(proposals).where(eq(proposals.id, id));
   // The same answer for missing and forbidden, so IDs can't be probed.
   if (!proposal || !canView(user, proposal)) throw new NotFoundError();
@@ -33,12 +35,14 @@ export async function requireEditable(user: SessionUser, id: string, tx: Db = db
   return proposal;
 }
 
-/** Call first in a transaction that changes a draft. The lock makes other changes wait. */
+/** Call first in a transaction that changes or submits a draft or returned proposal. The lock makes other changes wait. */
 export async function lockDraft(tx: Db, user: SessionUser, id: string) {
   await requireEditable(user, id, tx);
   const [version] = await latestVersion(tx, id).for("update");
   if (!version) throw new NotFoundError();
-  if (version.status !== "draft") throw new ConflictError("Only a draft can be changed.", "not_draft");
+  if (!isEditable(version.status)) {
+    throw new ConflictError("Only a draft or a returned proposal can be changed.", "not_draft");
+  }
   if (await closeStaleRun(tx, version.id)) {
     throw new ConflictError("A draft is being generated. Wait for it to finish.", "generating");
   }
@@ -64,7 +68,7 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
   const version = versionNumber ? versions.find((item) => item.versionNumber === versionNumber) : versions[0];
   if (versionNumber && !version) throw new NotFoundError();
   const isLatest = version === versions[0];
-  const [draft, runs] = version
+  const [draft, runs, approvals, approvers] = version
     ? await Promise.all([
         db
           .select({
@@ -81,15 +85,25 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
           .from(sections)
           .where(eq(sections.versionId, version.id)),
         latestRun(db, version.id),
+        listApprovals(db, version.id),
+        findApprovers(db, proposal, version),
       ])
-    : [[], { run: null, draftedFrom: null }];
+    : [[], { run: null, draftedFrom: null }, [], []];
+  const editable = canEdit(user, proposal) && isLatest && !!version && isEditable(version.status);
   const currentHash = version && hashInputs(version, materials);
 
   return {
     ...proposal,
     ownerName: owner!.name,
-    canEdit: canEdit(user, proposal) && isLatest && version?.status === "draft",
+    canEdit: editable,
     canRevise: canEdit(user, proposal) && isLatest && !!version && canRevise(version.status),
+    canApprove:
+      isLatest && version?.status === "pending_approval" && canApprove(user, proposal, version),
+    /** What stops the owner from submitting it. */
+    blockers: editable ? findBlockers(version, draft) : [],
+    /** False when nobody else could approve it. */
+    hasApprover: approvers.length > 0,
+    approvals,
     isLatest,
     version: version ?? null,
     versions: versions.map(({ versionNumber, status, createdAt }) => ({ versionNumber, status, createdAt })),

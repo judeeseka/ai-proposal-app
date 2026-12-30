@@ -26,7 +26,7 @@ const updatedAt = () =>
 export const userRole = pgEnum("user_role", ["salesperson", "approver"]);
 export const userStatus = pgEnum("user_status", ["invited", "active", "deactivated"]);
 export const tokenPurpose = pgEnum("token_purpose", ["invite", "password_reset"]);
-export const emailKind = pgEnum("email_kind", ["invite", "proposal"]);
+export const emailKind = pgEnum("email_kind", ["invite", "proposal", "approval_request", "approval_decision"]);
 export const deliveryStatus = pgEnum("delivery_status", ["pending", "sent", "failed"]);
 export const actorType = pgEnum("actor_type", ["user", "client", "system"]);
 export const outcome = pgEnum("outcome", ["success", "failure"]);
@@ -266,6 +266,7 @@ export const emailDeliveries = pgTable(
     kind: emailKind("kind").notNull(),
     userTokenId: uuid("user_token_id").references(() => userTokens.id),
     clientLinkId: uuid("client_link_id").references(() => clientLinks.id),
+    approvalId: uuid("approval_id").references(() => approvals.id),
     recipient: text("recipient").notNull(),
     /** Sent by the browser, one per attempt. Also passed to Ensend. */
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
@@ -281,10 +282,13 @@ export const emailDeliveries = pgTable(
   (t) => [
     index("email_deliveries_user_token_id_idx").on(t.userTokenId),
     index("email_deliveries_client_link_id_idx").on(t.clientLinkId),
+    uniqueIndex("email_deliveries_one_per_approval").on(t.approvalId, t.kind, t.recipient),
+    // Leaves the approval kinds unnamed: Postgres can't use an enum value in the transaction that adds it.
     check(
       "email_deliveries_link_matches_kind",
-      sql`(${t.kind} = 'invite' and ${t.userTokenId} is not null and ${t.clientLinkId} is null)
-        or (${t.kind} = 'proposal' and ${t.clientLinkId} is not null and ${t.userTokenId} is null)`,
+      sql`(${t.kind} = 'invite') = (${t.userTokenId} is not null)
+        and (${t.kind} = 'proposal') = (${t.clientLinkId} is not null)
+        and num_nonnulls(${t.userTokenId}, ${t.clientLinkId}, ${t.approvalId}) = 1`,
     ),
   ],
 );

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sectionKind } from "../db/schema.js";
+import { approvalDecision, sectionKind } from "../db/schema.js";
 
 const empty = z.object({}).strict();
 
@@ -219,6 +219,27 @@ export const chooseTextSchema = noInputSchema.extend({
   params: sectionParams,
   body: z.object({ choice: z.enum(["keep", "discard"], "Choose which text to keep."), revision }).strict(),
 });
+
+/* Approval */
+
+export const decideApprovalSchema = idSchema.extend({
+  body: z
+    .object({
+      /** The submission the approver was reading. */
+      approvalId: z.uuid("Reload the page and try again."),
+      decision: z.enum(approvalDecision.enumValues, "Choose approve or request changes."),
+      comment: plainText("A comment", 2000)
+        .transform((value) => value || null)
+        .nullable()
+        .default(null),
+    })
+    .strict()
+    .refine(({ decision, comment }) => decision === "approved" || comment !== null, {
+      path: ["comment"],
+      message: "Say what needs to change.",
+    }),
+});
+export type DecideApprovalRequest = z.infer<typeof decideApprovalSchema>;
 
 export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;
 export type RegenerateSectionRequest = z.infer<typeof regenerateSectionSchema>;

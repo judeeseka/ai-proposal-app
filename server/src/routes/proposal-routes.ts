@@ -1,4 +1,5 @@
 import express, { Router } from "express";
+import { postDecision, postSubmit } from "../controllers/approval-controller.js";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
@@ -10,6 +11,7 @@ import { validate } from "../middlewares/validate-middleware.js";
 import {
   chooseTextSchema,
   createProposalSchema,
+  decideApprovalSchema,
   decideMaterialSchema,
   generateSchema,
   getProposalSchema,
@@ -35,6 +37,8 @@ proposalRoutes.post("/", validate(createProposalSchema), postProposal);
 proposalRoutes.get("/:id", validate(getProposalSchema), getProposalById);
 proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
 proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
+proposalRoutes.post("/:id/submit", validate(idSchema), postSubmit);
+proposalRoutes.post("/:id/decision", validate(decideApprovalSchema), postDecision);
 proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMaterial);
 proposalRoutes.patch("/:id/materials/:materialId", validate(decideMaterialSchema), patchMaterial);
 proposalRoutes.delete("/:id/materials/:materialId", validate(materialSchema), removeMaterial);
