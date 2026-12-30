@@ -1,0 +1,40 @@
+import { z } from "zod";
+
+// Hosted environments set variables directly, so a missing file is fine. Existing values are never replaced.
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+}
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.string().min(1),
+    /** Used by migrations only. */
+    DATABASE_URL_DIRECT: z.string().optional(),
+    APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+    ENSEND_SECRET: z.string().min(1),
+    ENSEND_SENDER_ADDRESS: z.email(),
+    ENSEND_SENDER_NAME: z.string().min(1).default("Koya Talent"),
+    /** Checked by the seed command, the only code that needs them. */
+    SEED_APPROVER_NAME: z.string().optional(),
+    SEED_APPROVER_EMAIL: z.string().optional(),
+  })
+  .refine((e) => e.NODE_ENV !== "production" || e.APP_URL.startsWith("https://"), {
+    path: ["APP_URL"],
+    message: "must use https in production",
+  });
+
+const result = envSchema.safeParse(process.env);
+
+if (!result.success) {
+  // List names and reasons only, so secret values never reach the logs.
+  const problems = result.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+  console.error(`Invalid environment variables:\n${problems.join("\n")}`);
+  process.exit(1);
+}
+
+export const env = result.data;

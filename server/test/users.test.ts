@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activityLogs, users } from "../src/db/schema.js";
-import { EmailError } from "../src/modules/email/mailer.js";
-import { deactivateUser } from "../src/modules/users/service.js";
+import { EmailError } from "../src/config/mailer.js";
+import { deactivateUser } from "../src/services/user-service.js";
 import { setup, tokenFrom } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -128,7 +128,7 @@ describe("deactivation", () => {
 
   it("refuses the last active approver, even from an approver deactivated mid-request", async () => {
     const stale = await t.createUser("approver", "deactivated");
-    await expect(deactivateUser(t.db, stale, approver.user.id)).rejects.toMatchObject({ code: "last_approver" });
+    await expect(deactivateUser(stale, approver.user.id)).rejects.toMatchObject({ errorCode: "last_approver" });
     const [user] = await t.db.select().from(users).where(eq(users.id, approver.user.id));
     expect(user!.status).toBe("active");
   });

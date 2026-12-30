@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createEnsendMailer, EmailError } from "../src/modules/email/mailer.js";
+import { createEnsendMailer, EmailError } from "../src/config/mailer.js";
 
 const message = {
   to: { name: "Ada", address: "ada@example.com" },

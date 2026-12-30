@@ -1,11 +1,9 @@
 import { sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
-import type { Db } from "../src/db/client.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { closeDb, db } from "../src/db/index.js";
 import * as s from "../src/db/schema.js";
-import { logActivity } from "../src/modules/activity/log.js";
-import { createDb } from "./helpers.js";
+import { logActivity } from "../src/services/activity-service.js";
 
-let db: Db;
 let userId: string;
 let proposalId: string;
 let versionId: string;
@@ -14,8 +12,9 @@ let versionId: string;
 const violates = (constraint: string) =>
   expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringContaining(constraint) }) });
 
+afterAll(() => closeDb());
+
 beforeAll(async () => {
-  db = await createDb();
   const [user] = await db
     .insert(s.users)
     .values({ name: "Ada", email: "ada@example.com", role: "salesperson" })

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activityLogs, sessions, userTokens } from "../src/db/schema.js";
-import { issueLink } from "../src/modules/auth/links.js";
+import { issueLink } from "../src/services/link-service.js";
 import { APP_URL, PASSWORD, setup, tokenFrom } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -12,7 +12,7 @@ beforeAll(async () => {
 
 const newPassword = "another long password";
 const link = async (userId: string, purpose: "invite" | "password_reset") =>
-  tokenFrom((await issueLink(t.db, { userId, purpose, createdBy: null, appUrl: APP_URL })).url);
+  tokenFrom((await issueLink(t.db, { userId, purpose, createdBy: null })).url);
 
 describe("signing in", () => {
   it("starts and ends a session", async () => {
@@ -56,9 +56,8 @@ describe("signing in", () => {
   });
 
   it("limits repeated failures for one email across addresses", async () => {
-    const app = t.newApp();
     const attempt = (n: number) =>
-      request(app)
+      request(t.app)
         .post("/api/auth/login")
         .set("Origin", APP_URL)
         .set("X-Forwarded-For", `10.0.0.${n}`)
@@ -78,7 +77,7 @@ describe("request checks", () => {
   it("returns a reference ID that matches the server log", async () => {
     const res = await t.get("/api/nothing-here");
     expect(res.status).toBe(404);
-    expect(t.errorLog.mock.calls.flat().join()).toContain(res.body.error.referenceId);
+    expect(JSON.stringify(t.warnLog.mock.calls)).toContain(res.body.error.referenceId);
   });
 
   it("answers malformed JSON with 400", async () => {

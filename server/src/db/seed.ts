@@ -1,32 +1,25 @@
 import { z } from "zod";
-import { loadEnvFile, readBaseConfig } from "../config.js";
-import { connect } from "./client.js";
-import { seedApprover } from "./seedApprover.js";
+import { env } from "../config/env.js";
+import { seedApprover } from "../services/seed-service.js";
+import { closeDb } from "./index.js";
 
-loadEnvFile();
-const config = readBaseConfig();
 const approver = z
-  .object({ SEED_APPROVER_NAME: z.string().trim().min(1), SEED_APPROVER_EMAIL: z.email() })
-  .safeParse(process.env);
+  .object({ name: z.string().trim().min(1), email: z.email() })
+  .safeParse({ name: env.SEED_APPROVER_NAME, email: env.SEED_APPROVER_EMAIL });
 
 if (!approver.success) {
   console.error("Set SEED_APPROVER_NAME and a valid SEED_APPROVER_EMAIL in server/.env.");
   process.exit(1);
 }
 
-const { db, close } = connect(config.DATABASE_URL);
 try {
-  const url = await seedApprover(db, {
-    name: approver.data.SEED_APPROVER_NAME,
-    email: approver.data.SEED_APPROVER_EMAIL,
-    appUrl: config.APP_URL,
-    reset: process.argv.includes("--reset"),
-  });
+  const url = await seedApprover({ ...approver.data, reset: process.argv.includes("--reset") });
+  // Printed rather than logged: the link is a secret meant for this terminal only.
   console.log(
     url
       ? `Open this one-time link to set the password:\n${url}`
       : "That account already exists. Add -- --reset to create a new password link.",
   );
 } finally {
-  await close();
+  await closeDb();
 }

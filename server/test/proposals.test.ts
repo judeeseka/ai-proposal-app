@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { proposals, proposalVersions } from "../src/db/schema.js";
-import type { SessionUser } from "../src/middleware/auth.js";
-import { canApprove, canEdit, canView } from "../src/modules/proposals/policy.js";
+import type { SessionUser } from "../src/services/auth-service.js";
+import { canApprove, canEdit, canView } from "../src/services/proposal-policy.js";
 import { setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -34,7 +34,7 @@ describe("GET /api/proposals/:id", () => {
     const missing = await t.get(`/api/proposals/${crypto.randomUUID()}`, colleague.cookie);
     expect([hidden.status, missing.status]).toEqual([404, 404]);
     expect(hidden.body.error.message).toBe(missing.body.error.message);
-    expect((await t.get("/api/proposals/not-an-id", owner.cookie)).status).toBe(404);
+    expect((await t.get("/api/proposals/not-an-id", owner.cookie)).status).toBe(400);
   });
 });
 

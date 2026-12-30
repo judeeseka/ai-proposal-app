@@ -1,41 +1,25 @@
-import { readFile } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
 import request from "supertest";
-import { afterAll, inject, vi } from "vitest";
-import { createApp } from "../src/app.js";
-import type { Db } from "../src/db/client.js";
+import { afterAll, vi } from "vitest";
+import { app } from "../src/app.js";
+import { type Mailer, mailer as appMailer, type Message } from "../src/config/mailer.js";
+import { closeDb, db } from "../src/db/index.js";
 import * as schema from "../src/db/schema.js";
-import { hashPassword } from "../src/lib/passwords.js";
-import type { SessionUser } from "../src/middleware/auth.js";
-import type { Mailer, Message } from "../src/modules/email/mailer.js";
+import type { SessionUser } from "../src/services/auth-service.js";
+import { logger } from "../src/utils/logger.js";
+import { hashPassword } from "../src/utils/passwords.js";
 
 export const APP_URL = "http://localhost:3000";
 export const PASSWORD = "correct horse battery";
 
-/** One migrated database per test file. */
-export async function createDb(): Promise<Db> {
-  const loadDataDir = new Blob([await readFile(inject("snapshot"))]);
-  const client = new PGlite({ loadDataDir });
-  const db = drizzle(client, { schema });
-  afterAll(() => client.close());
-  return db as unknown as Db;
-}
-
 export async function setup() {
-  const db = await createDb();
-  // Expected errors are logged on every refusal; keep test output readable.
-  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  afterAll(() => closeDb());
+  const warnLog = vi.spyOn(logger, "warn");
   const sent: Message[] = [];
-  const mailer = {
-    send: vi.fn<Mailer["send"]>(async (message) => {
-      sent.push(message);
-      return { providerRef: "ref-1" };
-    }),
-  };
-  const newApp = () =>
-    createApp({ db, mailer, config: { APP_URL, NODE_ENV: "test", TRUST_PROXY_HOPS: 1 } });
-  const app = newApp();
+  const mailer = { send: vi.mocked(appMailer.send) };
+  mailer.send.mockImplementation((async (message) => {
+    sent.push(message);
+    return { providerRef: "ref-1" };
+  }) satisfies Mailer["send"]);
   const passwordHash = await hashPassword(PASSWORD);
   let count = 0;
 
@@ -72,7 +56,7 @@ export async function setup() {
     return { user, cookie: await signIn(user.email) };
   }
 
-  return { db, app, newApp, mailer, sent, errorLog, createUser, post, get, signIn, signedIn };
+  return { db, app, mailer, sent, warnLog, createUser, post, get, signIn, signedIn };
 }
 
 export const tokenFrom = (text: string) => /set-password#([\w-]+)/.exec(text)![1]!;

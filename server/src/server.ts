@@ -1,0 +1,31 @@
+import { app } from "./app.js";
+import { env } from "./config/env.js";
+import { closeDb, verifyDbConnection } from "./db/index.js";
+import { describeError } from "./utils/errors/app-error.js";
+import { logger } from "./utils/logger.js";
+
+process.on("uncaughtException", (error) => {
+  logger.fatal({ error: describeError(error) }, "Uncaught exception");
+  process.exit(1);
+});
+
+try {
+  await verifyDbConnection();
+} catch (error) {
+  logger.fatal({ error: describeError(error) }, "Could not reach the database");
+  process.exit(1);
+}
+
+const server = app.listen(env.PORT, (error) => {
+  if (error) throw error;
+  logger.info(`API listening on port ${env.PORT}`);
+});
+
+process.on("unhandledRejection", (reason) => {
+  logger.fatal({ error: describeError(reason) }, "Unhandled rejection");
+  server.close(() => process.exit(1));
+});
+
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => server.close(() => void closeDb()));
+}
