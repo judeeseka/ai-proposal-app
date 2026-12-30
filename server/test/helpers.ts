@@ -66,4 +66,4 @@ export async function setup() {
   return { db, app, mailer, sent, warnLog, createUser, post, get, signIn, signedIn };
 }
 
-export const tokenFrom = (text: string) => /set-password#([\w-]+)/.exec(text)![1]!;
+export const tokenFrom = (text: string) => /(?:accept-invite|reset-password)#([\w-]+)/.exec(text)![1]!;

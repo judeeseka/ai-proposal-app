@@ -9,18 +9,25 @@ Calm, warm, data-first workspace. One orange accent; everything else is quiet.
   --color-surface: #FFFDFC;     /* sidebar, cards, tables */
   --color-muted-surface: #F2ECE4; /* segmented control, chips */
   --color-line: #EDE9E1;        /* 1px borders */
+  --color-field: #8A857B;       /* input borders, 3:1 or better */
   --color-ink: #130F07;         /* text */
   --color-ink-muted: #6E6B65;   /* secondary text */
-  --color-accent: #F2471A;      /* logo, icons, badges, progress */
-  --color-accent-strong: #D23A10; /* button fill, accent text */
+  --color-accent: #F2471A;      /* logo, icons, progress; never text */
+  --color-accent-strong: #C2350E; /* button fill, accent text */
   --color-accent-soft: #FBECE5; /* active nav */
   --color-dark: #281304;        /* page's main action */
-  --color-success: #1B8367;
+  --color-success: #17735A;
+  --color-warning: #8A5A00;
+  --color-warning-soft: #FBF0D5;
   --color-danger: #B42318;
   --radius-control: 10px;
   --radius-card: 14px;
 }
 ```
+
+Text needs 4.5:1 contrast and control borders 3:1 (WCAG AA). Check any new colour pair.
+In shadcn components, `accent` means a grey hover fill. Here it is the brand orange, so use
+`muted-surface` for hover.
 
 ## Type
 Inter via next/font. Sentence case; uppercase only for table headers (11px, tracking .04em).
@@ -48,6 +55,6 @@ Page title 28/34 bold. Stat value 22 bold. Body 14. Secondary 12-13. Numbers use
 - Stats: Total, Pending approval, Sent, Accepted.
 - Columns: Proposal (company, client), Status, Owner, Updated, Price.
 - Status chips (always with text): Draft neutral; Pending approval amber #8A5A00 on #FBF0D5;
-  Changes requested accent; Approved and Sent blue #1F5AA6 on #E6EEF9; Accepted success;
+  Changes requested accent-strong on accent-soft; Approved and Sent blue #1F5AA6 on #E6EEF9; Accepted success;
   Declined and Send failed danger.
 - Client proposal page: no sidebar, single column up to 720px.

@@ -6,6 +6,8 @@ import { createToken } from "../utils/tokens.js";
 
 const HOUR = 60 * 60 * 1000;
 const lifetime = { invite: 7 * 24 * HOUR, password_reset: HOUR };
+/** Pages in the client app. */
+const page = { invite: "accept-invite", password_reset: "reset-password" };
 
 export async function cancelOpenLinks(tx: Db, userId: string) {
   await tx
@@ -33,5 +35,5 @@ export async function issueLink(
     })
     .returning({ id: userTokens.id });
   // Browsers don't send the part after #, which keeps the token out of server logs.
-  return { tokenId: row!.id, url: `${env.APP_URL}/set-password#${token}`, expiresAt };
+  return { tokenId: row!.id, url: `${env.APP_URL}/${page[input.purpose]}#${token}`, expiresAt };
 }
