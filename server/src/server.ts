@@ -1,6 +1,7 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { closeDb, verifyDbConnection } from "./db/index.js";
+import { stopGenerations } from "./services/generation-service.js";
 import { describeError } from "./utils/errors/app-error.js";
 import { logger } from "./utils/logger.js";
 
@@ -27,5 +28,9 @@ process.on("unhandledRejection", (reason) => {
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.once(signal, () => server.close(() => void closeDb()));
+  process.once(signal, () => {
+    // Active runs are recorded as failed while the database is still open.
+    const runsStopped = stopGenerations();
+    server.close(() => void runsStopped.then(closeDb));
+  });
 }

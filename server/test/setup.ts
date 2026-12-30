@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
-// The app imports these as singletons. Tests get an in-process database and a mailer that sends nothing.
+// The app imports these as singletons. Tests get an in-process database, and a mailer and
+// Claude client that reach nothing.
 vi.mock("../src/db/index.js", async () => {
   const { readFile } = await import("node:fs/promises");
   const { PGlite } = await import("@electric-sql/pglite");
@@ -18,4 +19,9 @@ vi.mock("../src/db/index.js", async () => {
 vi.mock("../src/config/mailer.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/config/mailer.js")>()),
   mailer: { send: vi.fn() },
+}));
+
+vi.mock("../src/config/claude.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/config/claude.js")>()),
+  claude: { model: "claude-sonnet-5-5", ask: vi.fn() },
 }));

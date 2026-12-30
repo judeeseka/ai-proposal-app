@@ -168,3 +168,9 @@ export type PasteMaterialRequest = z.infer<typeof pasteMaterialSchema>;
 export type UploadMaterialRequest = z.infer<typeof uploadMaterialSchema>;
 export type MaterialRequest = z.infer<typeof materialSchema>;
 export type DecideMaterialRequest = z.infer<typeof decideMaterialSchema>;
+
+export const generateSchema = idSchema.extend({
+  /** Confirms that an existing draft can be replaced. */
+  body: z.object({ replace: z.boolean().default(false) }).strict(),
+});
+export type GenerateRequest = z.infer<typeof generateSchema>;

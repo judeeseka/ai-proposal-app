@@ -6,7 +6,7 @@ import { logActivity } from "./activity-service.js";
 
 /** Runs stop themselves after 90 seconds. One still open after this long was cut off by a crash. */
 const STALE_MS = 3 * 60 * 1000;
-const STALE_ERROR = "Generation was interrupted. Please try again.";
+export const INTERRUPTED = "Generation was interrupted. Please try again.";
 
 type Run = typeof generationRuns.$inferSelect;
 const isStale = (run: Pick<Run, "status" | "startedAt">) =>
@@ -22,7 +22,7 @@ export async function closeStaleRun(tx: Db, versionId: string) {
   if (!isStale(run)) return true;
   await tx
     .update(generationRuns)
-    .set({ status: "failed", error: STALE_ERROR, finishedAt: new Date() })
+    .set({ status: "failed", error: INTERRUPTED, finishedAt: new Date() })
     .where(eq(generationRuns.id, run.id));
   await logActivity(tx, {
     actor: { type: "system" },
@@ -49,7 +49,7 @@ export async function latestRun(tx: Db, versionId: string) {
   const { id, status, error, errorRef, startedAt } = run;
   return {
     run: isStale(run)
-      ? { id, status: "failed" as const, error: STALE_ERROR, errorRef, startedAt }
+      ? { id, status: "failed" as const, error: INTERRUPTED, errorRef, startedAt }
       : { id, status, error, errorRef, startedAt },
     draftedFrom: draftedFrom ?? null,
   };

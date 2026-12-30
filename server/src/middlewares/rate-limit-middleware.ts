@@ -4,6 +4,7 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { limits } from "../config/rate-limiters.js";
 import { RateLimitError } from "../utils/errors/http-error.js";
 import { logger } from "../utils/logger.js";
+import { currentUser } from "./session-middleware.js";
 import { hashToken } from "../utils/tokens.js";
 
 const shared = {
@@ -51,4 +52,12 @@ export const limitLinks = rateLimit({
   ...shared,
   limit: limits.linkChecks,
   keyGenerator: (req) => visitorKey(req) ?? hashToken(bodyText(req, "token")),
+});
+
+/** Runs after requireUser. */
+export const limitGeneration = rateLimit({
+  ...shared,
+  skipSuccessfulRequests: false,
+  limit: limits.generationsPerUser,
+  keyGenerator: (req) => currentUser(req).id,
 });

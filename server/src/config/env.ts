@@ -7,6 +7,9 @@ try {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 
+const claudeModels = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+export type ClaudeModel = (typeof claudeModels)[number];
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -17,6 +20,8 @@ const envSchema = z
     APP_URL: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin),
     /** Shared with the Next.js server, the only caller Express accepts. */
     API_KEY: z.string().min(32, "must be at least 32 characters"),
+    ANTHROPIC_API_KEY: z.string().min(1),
+    CLAUDE_MODEL: z.enum(claudeModels).default("claude-sonnet-5-5"),
     ENSEND_SECRET: z.string().min(1),
     ENSEND_SENDER_ADDRESS: z.email(),
     ENSEND_SENDER_NAME: z.string().min(1).default("Koya Talent"),

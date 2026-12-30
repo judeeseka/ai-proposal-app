@@ -5,4 +5,6 @@ export const limits = {
   loginPerEmail: 10,
   loginPerIp: 50,
   linkChecks: 50,
+  /** Every run counts, because each one costs money. */
+  generationsPerUser: 10,
 };
