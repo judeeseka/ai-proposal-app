@@ -3,7 +3,7 @@ export const ORGANIZATION_NAME = "Koya Talent";
 
 const tidy = (name: string | null) => (name ?? "").replace(/\s+/g, " ").trim();
 
-/** How a colleague is introduced, in the "From" name and in the text: "Sam Seller from Koya Talent". */
+/** The "From" name clients see: "Sam Seller from Koya Talent". Colleagues see the name alone. */
 export const fromOrganization = (name: string | null) =>
   tidy(name) ? `${tidy(name)} from ${ORGANIZATION_NAME}` : ORGANIZATION_NAME;
 

@@ -48,7 +48,9 @@ describe("invites", () => {
     expect(res.body.delivery).toEqual({ status: "sent" });
     const message = t.sent.at(-1)!;
     expect(message.to.address).toBe(email);
-    expect(message.senderName).toBe(`${approver.user.name} from Koya Talent`);
+    expect(message.senderName).toBe(approver.user.name);
+    expect(message.replyTo).toBe(approver.user.email);
+    expect(message.html).toContain(`${approver.user.name}<br>Koya Talent`);
     expect(message.html).toContain("&lt;b&gt;New&lt;/b&gt;");
 
     const password = "a long new password";

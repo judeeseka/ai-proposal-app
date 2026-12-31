@@ -122,7 +122,7 @@ describe("the answer", () => {
     const message = t.sent.at(-1)!;
     expect(message).toMatchObject({ to: { address: owner.user.email }, subject: "Declined: proposal for Acme" });
     expect(message.senderName).toBe("Ngozi via Koya Talent");
-    expect(message.html).toContain("your Koya Talent proposal for Acme");
+    expect(message.html).toContain("Ngozi has declined your proposal for Acme.");
     expect(message.html).toContain(`/dashboard/proposals/${p.id}`);
     expect(message.html).not.toContain("Too expensive");
     const entry = (await p.log()).find((item) => item.action === "proposal.declined");

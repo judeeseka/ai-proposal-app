@@ -69,7 +69,6 @@ describe("sending", () => {
       subject: "Proposal for Acme & Sons",
     });
     expect(message!.html).toContain("Hi Ngozi &lt;b&gt;,");
-    expect(message!.html).toContain("This is Sam from Koya Talent.");
     expect(message!.html).toContain("Sam<br>Koya Talent");
 
     const token = tokenIn(message!.html);

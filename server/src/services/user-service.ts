@@ -86,6 +86,7 @@ const deliverInvite = (actor: SessionUser, { user, url, delivery }: PreparedInvi
   deliver({ type: "user", id: actor.id }, {
     delivery,
     to: { name: user.name, address: user.email },
+    replyTo: actor.email,
     ...inviteEmail({ name: user.name, invitedBy: actor.name, url }),
     log: { action: "user.invite_email", targetUserId: user.id },
   });

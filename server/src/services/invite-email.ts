@@ -1,18 +1,21 @@
-import { fromOrganization, ORGANIZATION_NAME } from "../config/organization.js";
-import { escapeHtml } from "../utils/escape-html.js";
+import { ORGANIZATION_NAME } from "../config/organization.js";
+import { emailHtml, oneLine } from "./email-layout.js";
 
 export function inviteEmail(input: { name: string; invitedBy: string; url: string }) {
-  const name = escapeHtml(input.name);
-  const invitedBy = escapeHtml(input.invitedBy);
-  const url = escapeHtml(input.url);
   return {
-    senderName: fromOrganization(input.invitedBy),
+    senderName: oneLine(input.invitedBy),
     subject: `Your invitation to ${ORGANIZATION_NAME} Proposals`,
-    html: `<p>Hi ${name},</p>
-<p>${invitedBy} has invited you to ${ORGANIZATION_NAME} Proposals, where the team prepares and approves client proposals.</p>
-<p><a href="${url}">Set your password</a> to get started. The link works once and expires in 7 days.</p>
-<p>If the link doesn't open, copy this address into your browser:<br>${url}</p>
-<p>If you weren't expecting this, you can ignore this email.</p>
-<p>${ORGANIZATION_NAME}</p>`,
+    html: emailHtml({
+      recipient: input.name,
+      opening: `I have invited you to ${ORGANIZATION_NAME} Proposals, where our team prepares and approves client proposals.`,
+      linkText: "You can set your password here",
+      url: input.url,
+      closing: [
+        "The link works once and expires in 7 days.",
+        "If you have any questions, feel free to reach out to me. If you weren't expecting this, you can ignore this email.",
+        "Looking forward to working with you.",
+      ],
+      signedBy: input.invitedBy,
+    }),
   };
 }

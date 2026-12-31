@@ -21,6 +21,7 @@ async function prepareEmails(
   tx: Db,
   { approvalId, proposalId, versionId }: Submission,
   kind: "approval_request" | "approval_decision",
+  sender: SessionUser,
   recipients: { id: string; name: string; email: string }[],
   write: (recipient: { name: string }) => { senderName: string; subject: string; html: string },
 ): Promise<Email[]> {
@@ -37,6 +38,8 @@ async function prepareEmails(
   return recipients.map((user) => ({
     delivery: rows.find((row) => row.recipient === user.email)!,
     to: { name: user.name, address: user.email },
+    // The email invites questions, and the sender address may not be read.
+    replyTo: sender.email,
     ...write(user),
     log: { action: `proposal.${kind}_email`, targetUserId: user.id, proposalId, versionId },
   }));
@@ -72,6 +75,7 @@ export async function submitProposal(user: SessionUser, proposalId: string) {
       tx,
       { approvalId: approval!.id, proposalId, versionId: version.id },
       "approval_request",
+      user,
       await findApprovers(tx, proposal, version),
       ({ name }) => approvalRequestEmail({ name, submittedBy: user.name, companyName, url: proposalUrl(proposalId) }),
     );
@@ -121,6 +125,7 @@ export async function decideApproval(
       tx,
       { approvalId, proposalId, versionId: version.id },
       "approval_decision",
+      user,
       await tx
         .select({ id: users.id, name: users.name, email: users.email })
         .from(users)

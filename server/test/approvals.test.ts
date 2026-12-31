@@ -261,8 +261,9 @@ describe("emails", () => {
     expect(clicks.find((res) => res.status === 200)!.body).toEqual({
       notifications: { sent: addresses.length, failed: 0, errorRef: null },
     });
-    expect(requests[0]!.senderName).toBe(`${author.user.name} from Koya Talent`);
-    expect(requests[0]!.html).toContain(`${author.user.name} from Koya Talent has submitted`);
+    expect(requests[0]!.senderName).toBe(author.user.name);
+    expect(requests[0]!.replyTo).toBe(author.user.email);
+    expect(requests[0]!.html).toContain(`${author.user.name}<br>Koya Talent`);
     expect(requests[0]!.subject).toBe("Approval needed: proposal for <b>Acme</b> & Co");
     expect(requests[0]!.html).toContain("&lt;b&gt;Acme&lt;/b&gt; &amp; Co");
     expect(requests[0]!.html).toContain(`href="http://localhost:3000/dashboard/proposals/${p.id}"`);
@@ -271,7 +272,9 @@ describe("emails", () => {
     await p.decide({ decision: "changes_requested", comment: "Secret remark" });
     const decision = about(p.id).slice(requests.length);
     expect(decision.map((message) => message.to.address)).toEqual([author.user.email]);
-    expect(decision[0]!.senderName).toBe(`${approver.user.name} from Koya Talent`);
+    expect(decision[0]!.senderName).toBe(approver.user.name);
+    expect(decision[0]!.replyTo).toBe(approver.user.email);
+    expect(decision[0]!.html).toContain(`${approver.user.name}<br>Koya Talent`);
     expect(decision[0]!.subject).toContain("Changes requested");
     expect(decision[0]!.html).not.toContain("Secret remark");
     expect((await deliveries(p.versionId)).every((row) => row.status === "sent")).toBe(true);
