@@ -22,7 +22,6 @@ Object.assign(process.env, {
   ANTHROPIC_API_KEY: "unused",
   ANTHROPIC_BASE_URL: "https://api.anthropic.com",
   CLAUDE_MODEL: "claude-sonnet-5-5",
-  SENTRY_DSN: "",
   ENSEND_SECRET: "unused",
   ENSEND_SENDER_ADDRESS: "proposals@koya.example",
   ENSEND_SENDER_NAME: "Koya Talent",

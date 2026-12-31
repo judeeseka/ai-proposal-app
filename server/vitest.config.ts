@@ -14,7 +14,6 @@ export default defineConfig({
       API_KEY: "test-api-key-that-is-long-enough-to-pass",
       ANTHROPIC_API_KEY: "unused",
       CLAUDE_MODEL: "claude-sonnet-5-5",
-      SENTRY_DSN: "",
       ENSEND_SECRET: "unused",
       ENSEND_SENDER_ADDRESS: "test@example.com",
       ENSEND_SENDER_NAME: "Koya Talent",

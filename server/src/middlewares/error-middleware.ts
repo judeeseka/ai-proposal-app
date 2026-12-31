@@ -11,7 +11,6 @@ import {
   ServiceUnavailableError,
 } from "../utils/errors/http-error.js";
 import { logger } from "../utils/logger.js";
-import { reportError } from "../utils/report-error.js";
 
 export const unknownRoute: RequestHandler = () => {
   throw new NotFoundError();
@@ -49,8 +48,7 @@ export const errorMiddleware: ErrorRequestHandler = (error, req, res, next) => {
   };
   // Expected refusals need no stack trace. Anything translated from another error keeps its detail.
   if (error instanceof AppError || error instanceof ZodError) logger.warn(entry, "Request refused");
-  else if (appError.statusCode < 500) logger.error({ ...entry, error: describeError(error) }, "Request failed");
-  else reportError("Request failed", error, entry);
+  else logger.error({ ...entry, error: describeError(error) }, "Request failed");
 
   if (res.headersSent) return next(error);
   res.status(appError.statusCode).json({ error: appError.message, referenceId });

@@ -74,7 +74,7 @@ Generation runs in the background on Express, and the page checks for progress. 
 ## Activity and errors
 
 - **Activity** lists who did what, newest first. Salespeople see their own proposals. Approvers see everything, including sign-ins and user changes. Failed emails, drafts and PDFs show their reference.
-- Unexpected errors go to Sentry when `SENTRY_DSN` (server) and `NEXT_PUBLIC_SENTRY_DSN` (client) are set, tagged with the reference the user sees. Proposal text, email addresses, cookies, request contents and link tokens are never sent.
+- Unexpected errors in the client app go to Sentry when `NEXT_PUBLIC_SENTRY_DSN` is set. Express only writes to its own log, under the reference the user sees, so nothing alerts you to a failed email, draft or PDF. Proposal text, email addresses, cookies, request contents and link tokens are never sent.
 - The API sleeps on Render's free plan. When a page has waited 4 seconds, it says the app is starting up.
 - The server refuses to start if the database is missing a migration.
 

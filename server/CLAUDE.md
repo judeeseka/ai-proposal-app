@@ -4,7 +4,7 @@
 
 src/
 app.ts, server.ts app wiring; startup, DB check, process error handlers
-config/ env.ts (Zod-validated, exit on failure), clients, monitoring, rate limiters
+config/ env.ts (Zod-validated, exit on failure), clients, rate limiters
 routes/ path + middleware chain only
 controllers/ read validated input, call a service, send the response
 services/ business rules, transactions, database access
@@ -27,7 +27,6 @@ utils/ validators.ts, logger.ts, errors/
   stops repeats.
 - Never hold a transaction open across a Claude or email call.
 - Schema changes go through `db:generate` and `db:migrate`; never edit applied migrations.
-- Report unexpected failures with `reportError`, which logs and sends to Sentry. Only the fields it names leave the server.
 - Migrations run by hand before a deploy, so each one must also work with the version already running.
 - Log with pino (pino-pretty in development only). Never log tokens, passwords or proposal text.
 - Helmet for security

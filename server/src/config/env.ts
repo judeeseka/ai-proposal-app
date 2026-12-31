@@ -25,8 +25,6 @@ const envSchema = z
     ENSEND_SECRET: z.string().min(1),
     ENSEND_SENDER_ADDRESS: z.email(),
     ENSEND_SENDER_NAME: z.string().min(1).default("Koya Talent"),
-    /** Unexpected errors are only logged when this is empty. */
-    SENTRY_DSN: z.preprocess((value) => value || undefined, z.url().optional()),
     /** Checked by the seed command, the only code that needs them. */
     SEED_APPROVER_NAME: z.string().optional(),
     SEED_APPROVER_EMAIL: z.string().optional(),

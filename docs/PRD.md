@@ -155,7 +155,7 @@ Every error is logged on the server with a reference ID that the user also sees.
 - **Security:** HTTPS, hashed passwords, secure HTTP-only session cookies, input validation, sanitised output and rate limits on sign-in, generation and client links.
 - **Secrets:** API keys stay on the server, never in the React app.
 - **Performance:** pages load within 2 seconds, except when the free-plan API is waking up. That takes about a minute, and the page explains the wait; generation shows progress and times out after 90 seconds.
-- **Reliability:** error monitoring with Sentry, without proposal text or personal data.
+- **Reliability:** error monitoring with Sentry for the Next.js app, without proposal text or personal data. Express errors go to the server log only.
 - **Usability:** works on mobile and desktop, with keyboard access and labelled fields.
 - **Cost:** record token usage for each generation.
 

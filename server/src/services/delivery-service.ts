@@ -3,8 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { EmailError, mailer } from "../config/mailer.js";
 import { type Db, db } from "../db/index.js";
 import { emailDeliveries } from "../db/schema.js";
+import { describeError } from "../utils/errors/app-error.js";
 import { UnprocessableEntityError } from "../utils/errors/http-error.js";
-import { reportError } from "../utils/report-error.js";
+import { logger } from "../utils/logger.js";
 import { type Actor, logActivity } from "./activity-service.js";
 
 export type Email = {
@@ -32,7 +33,7 @@ export async function deliver(actor: Actor, { delivery, to, replyTo, subject, ht
     result = { status: "sent", providerRef };
   } catch (error) {
     const errorRef = randomUUID();
-    reportError("Email failed", error, { referenceId: errorRef, ...log });
+    logger.error({ referenceId: errorRef, ...log, error: describeError(error) }, "Email failed");
     const message = error instanceof EmailError ? error.message : "The email could not be sent.";
     result = { status: "failed", error: message, errorRef };
   }
@@ -62,7 +63,7 @@ export async function notify(actor: Actor, emails: Email[]) {
     emails.map((email) =>
       deliver(actor, email).catch((error: unknown) => {
         const errorRef = randomUUID();
-        reportError("Email result was not saved", error, { referenceId: errorRef, ...email.log });
+        logger.error({ referenceId: errorRef, ...email.log, error: describeError(error) }, "Email result was not saved");
         return { status: "failed" as const, errorRef };
       }),
     ),

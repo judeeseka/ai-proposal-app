@@ -1,6 +1,6 @@
 # Deployment
 
-The client runs on Vercel, Express on Render's free plan, and the database on Neon. Emails go through Ensend and errors go to Sentry.
+The client runs on Vercel, Express on Render's free plan, and the database on Neon. Emails go through Ensend. Errors in the client app go to Sentry, and Express errors stay in Render's logs.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ Create a project for production, separate from the one used in development. Copy
 
 ### 2. Sentry
 
-Create two projects, one for Node.js and one for Next.js, and copy each DSN. Add an email alert for new issues to both.
+Create a Next.js project, copy its DSN and add an email alert for new issues.
 
 ### 3. Ensend
 
@@ -42,7 +42,7 @@ node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
 | --- | --- |
 | `API_URL` | `https://ai-proposal-api.onrender.com`, or the address Render gives you in step 7 |
 | `API_KEY` | From step 4 |
-| `NEXT_PUBLIC_SENTRY_DSN` | The Next.js project's DSN |
+| `NEXT_PUBLIC_SENTRY_DSN` | The Sentry project's DSN |
 
 4. Deploy, and note the production address. Pages that need the API won't work yet.
 
@@ -76,7 +76,6 @@ Create a **Blueprint** from the repository. It reads `render.yaml` and asks for:
 | `ANTHROPIC_API_KEY` | From the Claude Console |
 | `ENSEND_SECRET` | The live secret |
 | `ENSEND_SENDER_ADDRESS` | An address on the verified domain |
-| `SENTRY_DSN` | The Node.js project's DSN |
 
 If Render's address differs from the one in step 5, correct `API_URL` on Vercel and deploy again.
 
@@ -89,7 +88,7 @@ If Render's address differs from the one in step 5, correct `API_URL` on Vercel 
 5. `https://<Render address>/api/proposals` is refused with status 403, because only the client app has the key.
 6. Check that visitors can't choose their own address, which sign-in limits rely on. Vercel sets `x-forwarded-for` itself. If something else sits in front of Vercel, set `CLIENT_IP_HEADER`.
 7. Leave the app alone for 15 minutes, then open the client's link. It should say it is starting up, then load.
-8. Check that Sentry receives errors. Suspend the Render service, open the app, then resume it. The Next.js project should show an issue.
+8. Check that Sentry receives errors. Suspend the Render service, open the app, then resume it. Sentry should show an issue.
 
 ## Later releases
 
@@ -120,8 +119,8 @@ Both apps must match, so the app stops working for a few minutes. Pick a quiet t
 
 Every error shows a reference.
 
-1. Search for it in Sentry, as `referenceId:<reference>`.
-2. Search for it in Render's logs, which hold more detail, such as who was signed in.
+1. Search for it in Render's logs. Most errors come from Express, and these are the only record of their cause. Render keeps logs for a limited time, so look soon.
+2. If it isn't there, search Sentry for `referenceId:<reference>`. It holds errors from the client app, such as Express being unreachable.
 3. Failed emails, drafts and PDFs also show their reference on the **Activity** page, under **Failures**.
 
 Sentry never receives proposal text, email addresses, request contents, cookies or link tokens. Browser errors arrive with shortened code, because source maps aren't uploaded.
