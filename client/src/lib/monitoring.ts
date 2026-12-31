@@ -18,6 +18,8 @@ export const monitoringOptions = {
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN),
   maxBreadcrumbs: 0,
+  // Without tracing, the headers that link requests together have no use.
+  tracePropagationTargets: [],
   dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
   beforeSend(event: ErrorEvent) {
     delete event.request;

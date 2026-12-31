@@ -22,6 +22,16 @@
   --color-info-soft: #e6eef9;
   --radius-control: 10px;
   --radius-card: 14px;
+  /* Hidden, from screen readers too, until 4 seconds have passed. */
+  --animate-appear-late: appear-late 0.2s 4s both;
+  @keyframes appear-late {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
 }
 
 /*
