@@ -21,7 +21,12 @@ export async function createPdf(actor: Actor, version: typeof proposalVersions.$
     const errorRef = randomUUID();
     const target = { proposalId: version.proposalId, versionId: version.id };
     logger.error({ referenceId: errorRef, ...target, error: describeError(error) }, "PDF failed");
-    await logActivity(db, { actor, action: "proposal.pdf", outcome: "failure", errorRef, ...target });
+    try {
+      await logActivity(db, { actor, action: "proposal.pdf", outcome: "failure", errorRef, ...target });
+    } catch (logError) {
+      // The user still gets the reference that leads to the first failure.
+      logger.error({ referenceId: errorRef, ...target, error: describeError(logError) }, "PDF failure could not be saved");
+    }
     throw new DocumentError(errorRef);
   }
 }

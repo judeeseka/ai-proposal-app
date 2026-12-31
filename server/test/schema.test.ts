@@ -88,7 +88,7 @@ describe("constraints", () => {
     ).rejects.toEqual(violates("email_deliveries_link_matches_kind"));
   });
 
-  it("limits supporting files to 5 MB", async () => {
+  it("limits supporting files to 4 MB", async () => {
     await expect(
       db.insert(s.supportingFiles).values({
         proposalId,
