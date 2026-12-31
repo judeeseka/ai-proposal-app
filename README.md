@@ -2,7 +2,7 @@
 
 Turns sales call notes into client proposals: Claude drafts, a salesperson edits, an approver signs off and the client responds. See [docs/PRD.md](docs/PRD.md) for the full brief.
 
-**Status:** milestone 5 of 6 (final document, email and client response).
+**Status:** milestone 6 of 6 (failure handling, testing and deployment).
 
 ## Set up
 
@@ -24,7 +24,8 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 | --- | --- |
 | `npm run dev` | Runs the client on port 3000 and the server on port 4000 |
 | `npm test` | Runs the server tests on an in-process PostgreSQL; no setup needed |
-| `npm run typecheck` | Checks types in both packages |
+| `npm run test:e2e` | Builds the client, then runs the main flows in a real browser. Run `npx playwright install chromium` once first |
+| `npm run typecheck` | Checks types in both packages and the browser tests |
 | `npm run lint` | Runs ESLint |
 | `npm run compare:models -w server` | Runs sample cases through both Claude models and prints quality checks, time and cost. Uses your API key |
 | `npm run build` | Builds both packages |
@@ -34,7 +35,8 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 
 - `client/`: Next.js app. Pages are thin, and each feature lives in `src/features/`. The browser calls `/api` on this app, and a proxy route passes the request to Express with the API key.
 - `server/`: Express API. Requests go route, controller, service, database. All permission checks live here.
-- `docs/`: the brief, the design system and the intake, proposal and email templates.
+- `e2e/`: browser tests. They run the real client and server with an in-memory database and stand-ins for Claude and Ensend, so they cost nothing and need no setup.
+- `docs/`: the brief, the design system and the intake, proposal and email templates, and the deployment guide.
 
 Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.md`.
 
@@ -69,7 +71,16 @@ Generation runs in the background on Express, and the page checks for progress. 
 - PDFs are created on request and never stored. They use the Inter fonts in `server/assets/fonts`, which must be deployed with the server. Characters that Inter lacks, such as emoji, don't show.
 - The wording of "Next steps" is in `server/src/services/proposal-document.ts`.
 
+## Activity and errors
+
+- **Activity** lists who did what, newest first. Salespeople see their own proposals. Approvers see everything, including sign-ins and user changes. Failed emails, drafts and PDFs show their reference.
+- Unexpected errors go to Sentry when `SENTRY_DSN` (server) and `NEXT_PUBLIC_SENTRY_DSN` (client) are set, tagged with the reference the user sees. Proposal text, email addresses, cookies, request contents and link tokens are never sent.
+- The API sleeps on Render's free plan. When a page has waited 4 seconds, it says the app is starting up.
+- The server refuses to start if the database is missing a migration.
+
 ## Deploying
+
+Follow [docs/deployment.md](docs/deployment.md) for the first deployment, later releases, rollback and tracing an error. The rules behind it:
 
 - The client runs on Vercel and Express on Render. Keep Express to one instance: rate limits and active runs live in its memory.
 - Vercel refuses request bodies over about 4.5 MB, which is why uploads stop at 4 MB.

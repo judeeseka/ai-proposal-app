@@ -13,9 +13,9 @@ app/
 api/[...path]/route.ts proxy to Express
 (auth)/ login, accept-invite
 (client)/p/ public proposal page, no sidebar. The link is `/p#token`, so the token stays out of server logs
-dashboard/ layout.tsx (guards + shell), proposals/, approvals/, users/
+dashboard/ layout.tsx (guards + shell), proposals/, approvals/, activity/, users/
 layout.tsx providers, fonts, Toaster
-features/<name>/ auth, proposals, approvals, users, client-review
+features/<name>/ auth, proposals, approvals, activity, users, client-review
 components/
 api/client.ts request functions only
 api/queries/\*.ts queryOptions factories
@@ -26,6 +26,7 @@ index.ts public exports
 components/
 ui/ shadcn primitives
 common/ layout/ rbac/ wrappers/
+instrumentation.ts, instrumentation-client.ts Sentry; options and scrubbing in lib/monitoring.ts
 providers/ stores/ hooks/ lib/ types/ shared across features
 
 ## Pages and features
@@ -49,6 +50,7 @@ react-hook-form + `zodResolver` + shadcn `Form`. Schemas live in the feature's `
 
 - kebab-case files, PascalCase components, `useX` hooks.
 - Every data view has loading (Skeleton), error with retry, empty and success states.
+- Pages that wait on the API before anyone has signed in show `WakingNotice`.
 - Errors go through `handleApiError`, which reads `{ error, referenceId }`.
 - Colours come from design tokens; no hex values in components.
 - No commented-out code. Split components over about 150 lines.

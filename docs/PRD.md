@@ -113,6 +113,7 @@ An approver cannot approve a proposal they wrote.
 
 - FR-24: A dashboard lists proposals with client, company, owner, status and last update, with status filtering.
 - FR-25: An activity log records who did what, to which version and when, including failures.
+- FR-25a: An Activity page shows that log, newest first, with a filter for failures and each failure's reference ID. Salespeople see their own proposals. Approvers see everything, including account changes.
 - FR-26: A generation log records every Claude call, including regenerations and relevance checks: proposal, version, section, user, model, input, output and cache tokens, stop reason, status, duration and time.
 
 ## 7. Proposal structure
@@ -153,8 +154,8 @@ Every error is logged on the server with a reference ID that the user also sees.
 
 - **Security:** HTTPS, hashed passwords, secure HTTP-only session cookies, input validation, sanitised output and rate limits on sign-in, generation and client links.
 - **Secrets:** API keys stay on the server, never in the React app.
-- **Performance:** pages load within 2 seconds; generation shows progress and times out after 90 seconds.
-- **Reliability:** error monitoring.
+- **Performance:** pages load within 2 seconds, except when the free-plan API is waking up. That takes about a minute, and the page explains the wait; generation shows progress and times out after 90 seconds.
+- **Reliability:** error monitoring with Sentry, without proposal text or personal data.
 - **Usability:** works on mobile and desktop, with keyboard access and labelled fields.
 - **Cost:** record token usage for each generation.
 
