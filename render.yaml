@@ -4,8 +4,8 @@ services:
     name: ai-proposal-api
     runtime: node
     plan: free
-    # Can't be changed later. Choose the one nearest the Neon database.
-    region: frankfurt
+    # The same as the Neon database. Can't be changed later.
+    region: ohio
     # Never add numInstances above 1: rate limits and active generations live in memory.
     # The build needs TypeScript, which is a development dependency.
     buildCommand: npm ci --include=dev && npm run build -w server

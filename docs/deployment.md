@@ -6,7 +6,7 @@ The client runs on Vercel, Express on Render's free plan, and the database on Ne
 
 - Accounts on Render, Vercel, Neon, Ensend and Sentry, and access to the DNS of the domain that emails come from.
 - A paid Vercel plan if this is for business. Section 4 of [Vercel's terms](https://vercel.com/legal/terms) allows the free Hobby plan for "personal or non-commercial use" only.
-- Choose one region for everything, such as Frankfurt. Neon, Render and Vercel functions should be close together, and Render's region can't be changed later. `render.yaml` says Frankfurt; edit it first if Neon is elsewhere.
+- Everything runs in Ohio, because the database does: Neon in AWS US East 2 (Ohio), Render in `ohio` (set in `render.yaml`) and Vercel functions in Cleveland (`cle1`). Render's region can't be changed later.
 
 Keep these values in a password manager as you create them. Never commit them.
 
@@ -14,7 +14,7 @@ Keep these values in a password manager as you create them. Never commit them.
 
 ### 1. Neon
 
-Create a project for production, separate from the one used in development. Copy two connection strings: the pooled one (its host contains `-pooler`) and the direct one.
+Create a project for production in AWS US East 2 (Ohio), separate from the one used in development. Copy two connection strings: the pooled one (its host contains `-pooler`) and the direct one.
 
 ### 2. Sentry
 
@@ -35,7 +35,7 @@ node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
 ### 5. Vercel
 
 1. Import the repository and set **Root Directory** to `client`. Leave access to files outside it on, because the lock file is at the top.
-2. Set the function region to match Neon.
+2. Under **Settings, Functions**, set the region to Cleveland (`cle1`). The default is Washington, D.C.
 3. Add these for Production:
 
 | Name | Value |
