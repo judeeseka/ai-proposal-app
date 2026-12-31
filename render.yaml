@@ -1,0 +1,38 @@
+# The Express API. See docs/deployment.md before changing anything here.
+services:
+  - type: web
+    name: ai-proposal-api
+    runtime: node
+    plan: free
+    # Can't be changed later. Choose the one nearest the Neon database.
+    region: frankfurt
+    # Never add numInstances above 1: rate limits and active generations live in memory.
+    # The build needs TypeScript, which is a development dependency.
+    buildCommand: npm ci --include=dev && npm run build -w server
+    startCommand: node server/dist/server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: CLAUDE_MODEL
+        value: claude-sonnet-5-5
+      - key: ENSEND_SENDER_NAME
+        value: Koya Talent
+      # Render asks for these when the service is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ENSEND_SECRET
+        sync: false
+      - key: ENSEND_SENDER_ADDRESS
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
