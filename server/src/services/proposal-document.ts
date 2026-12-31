@@ -1,3 +1,4 @@
+import { ORGANIZATION_NAME } from "../config/organization.js";
 import type { proposalVersions, SectionKind, sections } from "../db/schema.js";
 
 type Version = Pick<
@@ -20,7 +21,7 @@ export const nextSteps = (salespersonName: string | null) =>
   [
     "If you are happy with this proposal, we will send over an agreement to formalize the engagement and start the project. You can reach us with any questions.",
     "Looking forward to working together.",
-    ["Warm regards,", salespersonName, "Koya Talent"].filter(Boolean).join("\n"),
+    ["Warm regards,", salespersonName, ORGANIZATION_NAME].filter(Boolean).join("\n"),
   ].join("\n\n");
 
 /** Copies only what a client may see. Warnings, material and internal comments never belong here. */

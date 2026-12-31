@@ -2,13 +2,14 @@ import { expect, it, vi } from "vitest";
 import { createEnsendMailer, EmailError } from "../src/config/mailer.js";
 
 const message = {
+  senderName: "Sam from Koya",
   to: { name: "Ada", address: "ada@example.com" },
   subject: "Hello",
   html: "<p>Hi</p>",
   idempotencyKey: "key-1",
 };
 const mailer = (fetch: typeof globalThis.fetch, timeoutMs?: number) =>
-  createEnsendMailer({ secret: "secret", sender: { name: "Koya", address: "koya@ensend.me" }, fetch, timeoutMs });
+  createEnsendMailer({ secret: "secret", senderAddress: "koya@ensend.me", fetch, timeoutMs });
 
 it("sends the documented request and returns Ensend's reference", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () =>
@@ -20,7 +21,7 @@ it("sends the documented request and returns Ensend's reference", async () => {
   expect(init!.headers).toMatchObject({ Authorization: "Bearer secret" });
   expect(JSON.parse(init!.body as string)).toEqual({
     subject: "Hello",
-    sender: { name: "Koya", address: "koya@ensend.me" },
+    sender: { name: "Sam from Koya", address: "koya@ensend.me" },
     recipients: [{ name: "Ada", address: "ada@example.com" }],
     message: "<p>Hi</p>",
     options: { idempotencyKey: "key-1" },

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Document, Font, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { ORGANIZATION_NAME } from "../config/organization.js";
 import { toBlocks } from "../utils/text-blocks.js";
 import type { ProposalDocument } from "./proposal-document.js";
 
@@ -57,10 +58,10 @@ function Blocks({ content }: { content: string }) {
 /** Creates the PDF in memory. Nothing is stored: the approved version is the record. */
 export function renderPdf({ title, companyName, preparedBy, dateOfCall, parts }: ProposalDocument) {
   return renderToBuffer(
-    <Document title={`Proposal for ${companyName}`} author="Koya Talent" language="en-GB">
+    <Document title={`Proposal for ${companyName}`} author={ORGANIZATION_NAME} language="en-GB">
       <Page size="A4" style={styles.page}>
         <View style={styles.body}>
-          <Text style={styles.brand}>Koya Talent</Text>
+          <Text style={styles.brand}>{ORGANIZATION_NAME}</Text>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.meta}>Prepared by {preparedBy}</Text>
           {dateOfCall && <Text style={styles.meta}>Date: {calendarDay.format(new Date(`${dateOfCall}T00:00:00Z`))}</Text>}

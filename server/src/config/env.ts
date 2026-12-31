@@ -24,7 +24,6 @@ const envSchema = z
     CLAUDE_MODEL: z.enum(claudeModels).default("claude-sonnet-5-5"),
     ENSEND_SECRET: z.string().min(1),
     ENSEND_SENDER_ADDRESS: z.email(),
-    ENSEND_SENDER_NAME: z.string().min(1).default("Koya Talent"),
     /** Checked by the seed command, the only code that needs them. */
     SEED_APPROVER_NAME: z.string().optional(),
     SEED_APPROVER_EMAIL: z.string().optional(),

@@ -24,7 +24,6 @@ Object.assign(process.env, {
   CLAUDE_MODEL: "claude-sonnet-5-5",
   ENSEND_SECRET: "unused",
   ENSEND_SENDER_ADDRESS: "proposals@koya.example",
-  ENSEND_SENDER_NAME: "Koya Talent",
 });
 
 /* Database */

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { env } from "./env.js";
 
 export type Message = {
+  /** Shown as the sender. The address is always the verified one. */
+  senderName: string;
   to: { name: string; address: string };
   /** Where replies go, when that isn't the sender. */
   replyTo?: string;
@@ -19,7 +21,7 @@ export class EmailError extends Error {}
 
 type Options = {
   secret: string;
-  sender: { name: string; address: string };
+  senderAddress: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
 };
@@ -28,9 +30,9 @@ type Options = {
 const successBody = z.object({ data: z.object({ ref: z.string() }) });
 const errorBody = z.object({ message: z.string() });
 
-export function createEnsendMailer({ secret, sender, timeoutMs = 10_000, fetch: send = fetch }: Options): Mailer {
+export function createEnsendMailer({ secret, senderAddress, timeoutMs = 10_000, fetch: send = fetch }: Options): Mailer {
   return {
-    async send({ to, replyTo, subject, html, idempotencyKey }) {
+    async send({ senderName, to, replyTo, subject, html, idempotencyKey }) {
       let response: Response;
       let body: unknown;
       try {
@@ -39,7 +41,7 @@ export function createEnsendMailer({ secret, sender, timeoutMs = 10_000, fetch: 
           headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             subject,
-            sender,
+            sender: { name: senderName, address: senderAddress },
             recipients: [to],
             replyAddress: replyTo,
             message: html,
@@ -74,5 +76,5 @@ export function createEnsendMailer({ secret, sender, timeoutMs = 10_000, fetch: 
 
 export const mailer = createEnsendMailer({
   secret: env.ENSEND_SECRET,
-  sender: { name: env.ENSEND_SENDER_NAME, address: env.ENSEND_SENDER_ADDRESS },
+  senderAddress: env.ENSEND_SENDER_ADDRESS,
 });

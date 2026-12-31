@@ -2,6 +2,10 @@
 
 Use this as the reference structure for the client-facing proposal email. Students may adapt the wording if the final message stays professional and matches the generated proposal.
 
+## From name
+
+{{salesperson_name}} from Koya Talent
+
 ## Subject
 
 Proposal for {{company_name}}
@@ -10,7 +14,7 @@ Proposal for {{company_name}}
 
 Hi {{client_name}},
 
-Thanks again for taking the time to speak with us. Based on our conversation, we have put together a customized proposal for your review.
+This is {{salesperson_name}} from Koya Talent. Thanks again for taking the time to speak with us. Based on our conversation, we have put together a customized proposal for your review.
 
 You can view the proposal here: {{proposal_link}}
 

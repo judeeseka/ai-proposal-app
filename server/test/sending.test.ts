@@ -63,11 +63,13 @@ describe("sending", () => {
     expect(t.sent).toHaveLength(1);
     const [message] = t.sent;
     expect(message).toMatchObject({
+      senderName: "Sam from Koya Talent",
       to: { address: "ngozi@acme.example" },
       replyTo: owner.user.email,
       subject: "Proposal for Acme & Sons",
     });
     expect(message!.html).toContain("Hi Ngozi &lt;b&gt;,");
+    expect(message!.html).toContain("This is Sam from Koya Talent.");
     expect(message!.html).toContain("Sam<br>Koya Talent");
 
     const token = tokenIn(message!.html);

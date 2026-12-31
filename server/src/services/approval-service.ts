@@ -22,7 +22,7 @@ async function prepareEmails(
   { approvalId, proposalId, versionId }: Submission,
   kind: "approval_request" | "approval_decision",
   recipients: { id: string; name: string; email: string }[],
-  write: (recipient: { name: string }) => { subject: string; html: string },
+  write: (recipient: { name: string }) => { senderName: string; subject: string; html: string },
 ): Promise<Email[]> {
   if (recipients.length === 0) return [];
   const rows = await tx

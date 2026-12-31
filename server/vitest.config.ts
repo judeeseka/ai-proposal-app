@@ -16,7 +16,6 @@ export default defineConfig({
       CLAUDE_MODEL: "claude-sonnet-5-5",
       ENSEND_SECRET: "unused",
       ENSEND_SENDER_ADDRESS: "test@example.com",
-      ENSEND_SENDER_NAME: "Koya Talent",
     },
     // Each file runs its own in-process PostgreSQL, so cap how many run at once.
     maxWorkers: 3,

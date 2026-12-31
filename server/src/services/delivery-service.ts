@@ -11,6 +11,7 @@ import { type Actor, logActivity } from "./activity-service.js";
 export type Email = {
   /** Saved before sending, so an interrupted send leaves a trace. */
   delivery: { id: string; idempotencyKey: string };
+  senderName: string;
   to: { name: string; address: string };
   replyTo?: string;
   subject: string;
@@ -26,10 +27,17 @@ type Result = { status: "sent"; providerRef: string | null } | { status: "failed
 export type Delivery = { status: "pending" | "sent" | "failed"; error?: string | null; errorRef?: string | null };
 
 /** Call after the delivery row is committed. A failed send is recorded and returned, not thrown. */
-export async function deliver(actor: Actor, { delivery, to, replyTo, subject, html, log, onSent }: Email): Promise<Delivery> {
+export async function deliver(actor: Actor, { delivery, senderName, to, replyTo, subject, html, log, onSent }: Email): Promise<Delivery> {
   let result: Result;
   try {
-    const { providerRef } = await mailer.send({ to, replyTo, subject, html, idempotencyKey: delivery.idempotencyKey });
+    const { providerRef } = await mailer.send({
+      senderName,
+      to,
+      replyTo,
+      subject,
+      html,
+      idempotencyKey: delivery.idempotencyKey,
+    });
     result = { status: "sent", providerRef };
   } catch (error) {
     const errorRef = randomUUID();
