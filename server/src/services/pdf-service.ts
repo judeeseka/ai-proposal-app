@@ -2,9 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { proposalVersions, sections } from "../db/schema.js";
-import { describeError } from "../utils/errors/app-error.js";
 import { ConflictError, DocumentError, NotFoundError } from "../utils/errors/http-error.js";
-import { logger } from "../utils/logger.js";
+import { reportError } from "../utils/report-error.js";
 import { type Actor, logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { renderPdf } from "./pdf-template.js";
@@ -20,12 +19,12 @@ export async function createPdf(actor: Actor, version: typeof proposalVersions.$
   } catch (error) {
     const errorRef = randomUUID();
     const target = { proposalId: version.proposalId, versionId: version.id };
-    logger.error({ referenceId: errorRef, ...target, error: describeError(error) }, "PDF failed");
+    reportError("PDF failed", error, { referenceId: errorRef, ...target });
     try {
       await logActivity(db, { actor, action: "proposal.pdf", outcome: "failure", errorRef, ...target });
     } catch (logError) {
       // The user still gets the reference that leads to the first failure.
-      logger.error({ referenceId: errorRef, ...target, error: describeError(logError) }, "PDF failure could not be saved");
+      reportError("PDF failure could not be saved", logError, { referenceId: errorRef, ...target });
     }
     throw new DocumentError(errorRef);
   }

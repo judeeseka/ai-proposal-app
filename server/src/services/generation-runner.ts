@@ -10,9 +10,9 @@ import {
   type SectionKind,
   supportingFiles,
 } from "../db/schema.js";
-import { describeError } from "../utils/errors/app-error.js";
 import { UnprocessableEntityError } from "../utils/errors/http-error.js";
 import { logger } from "../utils/logger.js";
+import { reportError } from "../utils/report-error.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude, type CallResult } from "./claude-service.js";
@@ -175,14 +175,14 @@ export async function finishRun(tx: Db, run: Run, outcome: Outcome) {
 async function recordFailure(run: Run, error: unknown) {
   const context = { referenceId: run.errorRef, action: "proposal.generation", proposalId: run.version.proposalId };
   const source = error instanceof ClaudeError && error.cause ? error.cause : error;
-  logger.error({ ...context, error: describeError(source) }, "Generation failed");
+  reportError("Generation failed", source, context);
   let message = error instanceof ClaudeError ? error.message : "Something went wrong. Please try again.";
   if (shutdown.signal.aborted) message = INTERRUPTED;
   try {
     await db.transaction((tx) => finishRun(tx, run, { status: "failed", error: message, errorRef: run.errorRef }));
   } catch (saveError) {
     // The run stays open and is treated as interrupted once it is stale.
-    logger.error({ ...context, error: describeError(saveError) }, "Generation failure could not be saved");
+    reportError("Generation failure could not be saved", saveError, context);
   }
 }
 

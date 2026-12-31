@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { env } from "../config/env.js";
-import { logger } from "../utils/logger.js";
+import { reportError } from "../utils/report-error.js";
 import * as schema from "./schema.js";
 
 /** Satisfied by node-postgres, by PGlite in tests, and by a transaction on either. */
@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   connectionTimeoutMillis: 10_000,
 });
 // Without a listener, a dropped idle connection would crash the process.
-pool.on("error", (error) => logger.error({ reason: error.message }, "Idle database connection failed"));
+pool.on("error", (error) => reportError("Idle database connection failed", error));
 
 export const db = drizzle(pool, { schema }) as Db;
 
