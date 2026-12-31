@@ -4,7 +4,13 @@ import { monitoringOptions } from "@/lib/monitoring";
 
 export function register() {
   // The defaults attach requests and cookies. Next.js reports errors through onRequestError instead.
-  Sentry.init({ ...monitoringOptions, defaultIntegrations: false, enableOpenTelemetrySetup: false });
+  Sentry.init({
+    ...monitoringOptions,
+    defaultIntegrations: false,
+    enableOpenTelemetrySetup: false,
+    // Only tracing needs these hooks, and they warn at startup because Next.js bundles them.
+    enableRuntimeChannelInjection: false,
+  });
 }
 
 /** Errors while rendering pages on the server. The digest is the reference that the error page shows. */
