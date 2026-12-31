@@ -311,6 +311,7 @@ export const activityLogs = pgTable(
   },
   (t) => [
     index("activity_logs_proposal_id_idx").on(t.proposalId, t.createdAt),
+    index("activity_logs_created_at_idx").on(t.createdAt, t.id),
     check("activity_logs_user_has_id", sql`(${t.actorType} = 'user') = (${t.actorId} is not null)`),
   ],
 );

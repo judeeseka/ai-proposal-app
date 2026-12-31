@@ -266,3 +266,19 @@ export type ClientDecisionRequest = z.infer<typeof clientDecisionSchema>;
 export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;
 export type RegenerateSectionRequest = z.infer<typeof regenerateSectionSchema>;
 export type ChooseTextRequest = z.infer<typeof chooseTextSchema>;
+
+/* Activity */
+
+export const activityFilters = ["all", "proposals", "accounts", "failures"] as const;
+
+/** The cursor is the ID of the last entry on the previous page. */
+export const listActivitySchema = noInputSchema.extend({
+  query: z
+    .object({
+      cursor: z.uuid("That page address isn't valid.").optional(),
+      filter: z.enum(activityFilters, "That filter isn't valid.").default("all"),
+    })
+    .strict(),
+});
+
+export type ListActivityRequest = z.infer<typeof listActivitySchema>;
