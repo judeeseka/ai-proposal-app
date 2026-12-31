@@ -1,0 +1,20 @@
+import { Logo } from "@/components/common/logo";
+import { WakingNotice } from "@/components/common/waking-notice";
+import { Skeleton } from "@/components/ui/skeleton";
+
+/** At the root so it also covers the dashboard layout, which waits for the signed-in user. */
+export default function Loading() {
+  return (
+    <main className="mx-auto grid w-full max-w-md gap-6 px-4 py-10">
+      <Logo />
+      <WakingNotice />
+      <div className="grid gap-4">
+        <span role="status" className="sr-only">
+          Loading…
+        </span>
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-40" />
+      </div>
+    </main>
+  );
+}

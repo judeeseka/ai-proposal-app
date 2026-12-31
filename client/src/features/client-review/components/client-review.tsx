@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { FormError } from "@/components/common/form-error";
+import { WakingNotice } from "@/components/common/waking-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLinkToken } from "@/hooks/use-link-token";
@@ -35,8 +36,11 @@ export function ClientReview() {
 
   if (!review || token === null) {
     return (
-      <div role="status" className="grid gap-4">
-        <span className="sr-only">Loading your proposal…</span>
+      <div className="grid gap-4">
+        <span role="status" className="sr-only">
+          Loading your proposal…
+        </span>
+        <WakingNotice />
         <Skeleton className="h-10 w-64 max-w-full" />
         <Skeleton className="h-96" />
       </div>

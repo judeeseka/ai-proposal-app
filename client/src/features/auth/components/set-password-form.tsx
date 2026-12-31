@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { FormError } from "@/components/common/form-error";
+import { WakingNotice } from "@/components/common/waking-notice";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -54,8 +55,11 @@ export function SetPasswordForm() {
 
   if (!link.data) {
     return (
-      <div role="status" className="grid gap-4">
-        <span className="sr-only">Checking your link…</span>
+      <div className="grid gap-4">
+        <span role="status" className="sr-only">
+          Checking your link…
+        </span>
+        <WakingNotice />
         <Skeleton className="h-5 w-3/4" />
         <Skeleton className="h-10" />
         <Skeleton className="h-10" />
@@ -78,6 +82,7 @@ export function SetPasswordForm() {
           <Input id="account-email" type="email" autoComplete="username" value={link.data.email} readOnly />
         </div>
         <PasswordFields control={form.control} />
+        <WakingNotice pending={setPassword.isPending} />
         <Button type="submit" disabled={setPassword.isPending}>
           {setPassword.isPending ? "Saving…" : "Set password"}
         </Button>

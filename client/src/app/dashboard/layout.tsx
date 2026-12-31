@@ -4,6 +4,9 @@ import { LogoutButton } from "@/features/auth";
 import { getCurrentUser } from "@/lib/server";
 import { CurrentUserProvider } from "@/providers/current-user-provider";
 
+/** Long enough for the API to wake up. */
+export const maxDuration = 120;
+
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
   return (
