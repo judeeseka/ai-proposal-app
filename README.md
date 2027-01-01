@@ -42,20 +42,22 @@ Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.m
 
 ## Generating a draft
 
+The intake is the source of truth. Generating or regenerating needs every intake field, and the app marks the empty ones instead of calling Claude. An incomplete intake can still be saved. If an answer is too brief, Claude leaves the detail out and its question appears beside the section as "Worth clarifying". To answer, add it to the intake and regenerate. The salesperson name always comes from the owner's account.
+
 Generation runs in the background on Express, and the page checks for progress. New supporting material is checked for relevance first, and anything doubtful waits for the salesperson's decision. A run stops after 90 seconds, and each person can start 10 every 15 minutes. Every Claude call is recorded in `generation_logs`.
 
 `CLAUDE_MODEL` in `server/.env` chooses `claude-sonnet-5-5` or `claude-haiku-5-5`.
 
 ## Editing and versions
 
-- Each section can be edited by hand or regenerated with an optional instruction. Regenerated text waits beside the current text until the salesperson picks one. Each person can regenerate 30 sections every 15 minutes.
+- Each section can be edited by hand or regenerated with an optional instruction. The intake wins if an instruction disagrees with it. Regenerated text waits beside the current text until the salesperson picks one. Each person can regenerate 30 sections every 15 minutes.
 - Price, date and company checks run again whenever a section is saved. A section is marked when the intake or material behind it changes.
 - Saving from a page that is out of date is refused, so it can't overwrite newer text.
 - An approved, sent or declined proposal is changed by creating a new version. This copies it into a new draft and ends any client link. Older versions stay readable.
 
 ## Approval
 
-- The owner submits a draft once nothing is missing, including the client email. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
+- The owner submits a draft once nothing is missing, so every intake field and section is filled in. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
 - An approver who isn't the owner or an author approves it, or returns it with a comment. A returned proposal is edited in place and submitted again. A decision counts only for the submission the approver was reading.
 - The owner chooses one approver, and only that person is emailed. If they don't answer, **Ask another approver** emails someone else. The Approvals page shows every eligible approver what is waiting and who was asked, and any of them can decide.
 - A decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted can resend it from the proposal page. Only the emails that failed go out again.
