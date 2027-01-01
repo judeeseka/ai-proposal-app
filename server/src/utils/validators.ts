@@ -88,13 +88,13 @@ const intakeText = (label: string, max: number) =>
     .nullable()
     .optional();
 
+/** The salesperson's name isn't here, because it always comes from their account. */
 const intake = z
   .object({
     clientName: intakeText("Client name", 200),
     clientEmail: intakeText("Client email", 254).pipe(z.email("Enter a valid client email.").nullable().optional()),
     companyName: intakeText("Company name", 200),
     dateOfCall: intakeText("Date of call", 10).pipe(z.iso.date("Enter a valid date of call.").nullable().optional()),
-    salespersonName: intakeText("Salesperson name", 200),
     clientNeedsSummary: intakeText("Client needs", 5000),
     projectScope: intakeText("Project scope", 5000),
     goalsAndObjectives: intakeText("Goals and objectives", 5000),

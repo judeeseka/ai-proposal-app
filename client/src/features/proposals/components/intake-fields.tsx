@@ -1,15 +1,34 @@
 "use client";
 
+import { useId } from "react";
 import type { Control } from "react-hook-form";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type IntakeForm, intakeFields } from "../utils";
 
-export function IntakeFields({ control, disabled }: { control: Control<IntakeForm>; disabled?: boolean }) {
+/** Sits with the fields it is printed beside, but nobody can put another person's name on a proposal. */
+function SalespersonName({ name }: { name: string }) {
+  const id = useId();
+  return (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={id}>Salesperson name</Label>
+      <Input id={id} readOnly value={name} aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className="text-[13px] text-ink-muted">
+        From your account.
+      </p>
+    </div>
+  );
+}
+
+type Props = { control: Control<IntakeForm>; salesperson: string; disabled?: boolean };
+
+export function IntakeFields({ control, salesperson, disabled }: Props) {
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-4 sm:grid-cols-2">
       <legend className="sr-only">Intake</legend>
+      <SalespersonName name={salesperson} />
       {intakeFields.map(({ name, label, type, hint }) => (
         <FormField
           key={name}

@@ -36,3 +36,32 @@ it.each([
     await rm(older, { recursive: true, force: true });
   }
 });
+
+it("gives open proposals their owner's name and leaves the rest alone", async () => {
+  const older = await mkdtemp(join(tmpdir(), "proposal-migrations-"));
+  const client = new PGlite();
+  try {
+    await cp("drizzle", older, { recursive: true });
+    const journalPath = join(older, "meta/_journal.json");
+    const journal = JSON.parse(await readFile(journalPath, "utf8")) as { entries: { idx: number }[] };
+    journal.entries = journal.entries.filter(({ idx }) => idx < 9);
+    await writeFile(journalPath, JSON.stringify(journal));
+    await migrate(drizzle(client), { migrationsFolder: older });
+    await client.exec(`
+      insert into users (id, name, email, role) values ('00000000-0000-4000-8000-000000000001', 'Real Owner', 'a@example.com', 'salesperson');
+      insert into proposals (id, owner_id, created_by)
+        values ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001');
+      insert into proposal_versions (proposal_id, version_number, created_by, status, salesperson_name)
+        select '00000000-0000-4000-8000-000000000002', n, '00000000-0000-4000-8000-000000000001', s::proposal_status, name
+        from (values (1, 'sent', 'Other'), (2, 'pending_approval', 'Other'), (3, 'changes_requested', 'Other'), (4, 'draft', null)) as v (n, s, name);
+    `);
+    await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+    const { rows } = await client.query<{ salesperson_name: string }>(
+      "select salesperson_name from proposal_versions order by version_number",
+    );
+    expect(rows.map((row) => row.salesperson_name)).toEqual(["Other", "Other", "Real Owner", "Real Owner"]);
+  } finally {
+    await client.close();
+    await rm(older, { recursive: true, force: true });
+  }
+});

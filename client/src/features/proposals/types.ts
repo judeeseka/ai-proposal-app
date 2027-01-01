@@ -72,7 +72,7 @@ export type Run = {
   errorRef: string | null;
 };
 
-export type Conflict = { field: keyof Intake; formValue: string; materialValue: string; source: string };
+export type Conflict = { field: Exclude<keyof Intake, "salespersonName">; formValue: string; materialValue: string; source: string };
 
 /** One submission and its answer, which is null while it waits. */
 export type Approval = {

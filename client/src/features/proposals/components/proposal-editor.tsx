@@ -76,7 +76,7 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
         <Form {...form}>
           <form noValidate onSubmit={submit}>
             <Card title="Intake" description="Every field is needed before Claude writes the draft.">
-              <IntakeFields control={form.control} disabled={locked} />
+              <IntakeFields control={form.control} salesperson={proposal.ownerName} disabled={locked} />
               <FormError error={save.error} />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" variant="secondary" disabled={locked || save.isPending || !isDirty}>

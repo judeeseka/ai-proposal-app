@@ -216,7 +216,7 @@ export async function createProposal(user: SessionUser, intake: Intake) {
     const proposalId = proposal!.id;
     const [version] = await tx
       .insert(proposalVersions)
-      .values({ ...intake, proposalId, versionNumber: 1, createdBy: user.id })
+      .values({ ...intake, salespersonName: user.name, proposalId, versionNumber: 1, createdBy: user.id })
       .returning({ id: proposalVersions.id });
     await logActivity(tx, {
       actor: { type: "user", id: user.id },

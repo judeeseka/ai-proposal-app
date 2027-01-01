@@ -2,7 +2,9 @@ import { toast } from "sonner";
 import { z } from "zod";
 import type { Intake, Material, Notifications, Section, SectionKind } from "./types";
 
-type Field = { name: keyof Intake; label: string; type: "text" | "email" | "date" | "area"; max: number; hint?: string };
+/** What the salesperson fills in. Their own name comes from their account. */
+type IntakeField = Exclude<keyof Intake, "salespersonName">;
+type Field = { name: IntakeField; label: string; type: "text" | "email" | "date" | "area"; max: number; hint?: string };
 
 const shownAsWritten = "Shown in the proposal exactly as written.";
 
@@ -12,7 +14,6 @@ export const intakeFields: Field[] = [
   { name: "clientEmail", label: "Client email", type: "email", max: 254, hint: "Where the proposal will be sent." },
   { name: "companyName", label: "Company name", type: "text", max: 200 },
   { name: "dateOfCall", label: "Date of call", type: "date", max: 10 },
-  { name: "salespersonName", label: "Salesperson name", type: "text", max: 200 },
   { name: "clientNeedsSummary", label: "Client needs", type: "area", max: 5000 },
   { name: "projectScope", label: "Project scope", type: "area", max: 5000 },
   { name: "goalsAndObjectives", label: "Goals and objectives", type: "area", max: 5000 },
@@ -22,11 +23,11 @@ export const intakeFields: Field[] = [
 ];
 
 export const fieldLabels = Object.fromEntries(intakeFields.map(({ name, label }) => [name, label])) as Record<
-  keyof Intake,
+  IntakeField,
   string
 >;
 
-const text = (name: keyof Intake) => {
+const text = (name: IntakeField) => {
   const { label, max } = intakeFields.find((field) => field.name === name)!;
   return z.string().trim().max(max, `${label} can have up to ${max.toLocaleString("en")} characters.`);
 };
@@ -36,7 +37,6 @@ export const intakeFormSchema = z.object({
   clientEmail: text("clientEmail").pipe(z.union([z.literal(""), z.email()], "Enter a valid email address.")),
   companyName: text("companyName"),
   dateOfCall: text("dateOfCall"),
-  salespersonName: text("salespersonName"),
   clientNeedsSummary: text("clientNeedsSummary"),
   projectScope: text("projectScope"),
   goalsAndObjectives: text("goalsAndObjectives"),

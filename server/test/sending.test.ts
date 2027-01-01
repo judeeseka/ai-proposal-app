@@ -21,7 +21,6 @@ const intake = {
   clientName: "Ngozi <b>",
   clientEmail: "ngozi@acme.example",
   companyName: "Acme & Sons",
-  salespersonName: "Sam",
 };
 
 async function proposal(status: Status = "approved") {
@@ -63,13 +62,13 @@ describe("sending", () => {
     expect(t.sent).toHaveLength(1);
     const [message] = t.sent;
     expect(message).toMatchObject({
-      senderName: "Sam from Koya Talent",
+      senderName: `${owner.user.name} from Koya Talent`,
       to: { address: "ngozi@acme.example" },
       replyTo: owner.user.email,
       subject: "Proposal for Acme & Sons",
     });
     expect(message!.html).toContain("Hi Ngozi &lt;b&gt;,");
-    expect(message!.html).toContain("Sam<br>Koya Talent");
+    expect(message!.html).toContain(`${owner.user.name}<br>Koya Talent`);
 
     const token = tokenIn(message!.html);
     const [link] = await p.links();

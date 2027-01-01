@@ -44,7 +44,6 @@ describe("list, create and intake", () => {
     clientName: "Ngozi Bello",
     companyName: "Acme Ltd",
     dateOfCall: "2026-12-01",
-    salespersonName: "Sam",
     clientNeedsSummary: "Slow invoicing.",
   };
 
@@ -57,7 +56,13 @@ describe("list, create and intake", () => {
     expect((await t.send("patch", `${path}/intake`, cookie, { ...complete, projectScope: "A" })).status).toBe(204);
     expect((await t.send("patch", `${path}/intake`, cookie, { projectScope: "" })).status).toBe(204);
     const { proposal } = (await t.get(path, cookie)).body;
-    expect(proposal.version).toMatchObject({ ...complete, projectScope: null, status: "draft", versionNumber: 1 });
+    expect(proposal.version).toMatchObject({
+      ...complete,
+      salespersonName: user.name,
+      projectScope: null,
+      status: "draft",
+      versionNumber: 1,
+    });
     expect(proposal).toMatchObject({ canEdit: true, ownerName: user.name, sections: [], materials: [], run: null });
 
     const log = await t.db.select().from(activityLogs).where(eq(activityLogs.proposalId, created.body.id));
@@ -74,11 +79,20 @@ describe("list, create and intake", () => {
     [{ projectScope: "x".repeat(5001) }, "Project scope"],
     [{ clientName: "a\u0000b" }, "Client name"],
     [{ status: "approved" }, ""],
+    [{ salespersonName: "Someone Else" }, ""],
   ])("refuses %o", async (body, message) => {
     const { cookie } = await t.signedIn("salesperson");
     const res = await t.post("/api/proposals", body, cookie);
     expect(res.status).toBe(400);
     expect(res.body.error).toContain(message);
+  });
+
+  it("never lets an edit put another name on a proposal", async () => {
+    const { user, cookie } = await t.signedIn("salesperson");
+    const { id } = (await t.post("/api/proposals", complete, cookie)).body;
+    const res = await t.send("patch", `/api/proposals/${id}/intake`, cookie, { salespersonName: "Someone Else" });
+    expect(res.status).toBe(400);
+    expect((await t.get(`/api/proposals/${id}`, cookie)).body.proposal.version.salespersonName).toBe(user.name);
   });
 
   it("lets only the owner change a proposal, and only as a draft", async () => {

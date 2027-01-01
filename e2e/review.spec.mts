@@ -48,3 +48,35 @@ test("regenerating changes one section, and only when the new text is chosen", a
     await expect(page.getByText(unchanged)).toBeVisible();
   }
 });
+
+test("Claude isn't asked until every intake field is filled in", async ({ page }) => {
+  await signIn(page, "tolu");
+  await createProposal(page, "Gaps Ltd", "client@gaps.example");
+  await expect(page.getByLabel("Salesperson name")).toHaveValue("Tolu Seller");
+  await expect(page.getByLabel("Salesperson name")).not.toBeEditable();
+
+  const scope = page.getByLabel("Project scope");
+  await scope.fill("");
+  await page.getByLabel("Pricing").fill("");
+  await page.getByRole("button", { name: "Generate draft" }).click();
+  await expect(page.getByText("NEEDS INPUT: add the project scope.")).toBeVisible();
+  await expect(page.getByText("NEEDS INPUT: add the pricing.")).toBeVisible();
+  await expect(scope).toBeFocused();
+  await expect(page.getByText("Nothing has been generated yet.")).toBeVisible();
+
+  await scope.fill("Stock control for one shop.");
+  await expect(page.getByText("NEEDS INPUT: add the project scope.")).toHaveCount(0);
+  await page.getByLabel("Pricing").fill("$5,000");
+  await generate(page);
+
+  // Cleared after the draft was written, so regenerating stops too.
+  await scope.fill("");
+  await page.getByRole("button", { name: "Regenerate Introduction" }).click();
+  await page.getByRole("button", { name: "Regenerate section" }).click();
+  await expect(page.getByText("NEEDS INPUT: add the project scope.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use new text for Introduction" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Save intake" }).click();
+  await expect(page.getByText("Project scope is empty in the intake.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for approval" })).toBeDisabled();
+});

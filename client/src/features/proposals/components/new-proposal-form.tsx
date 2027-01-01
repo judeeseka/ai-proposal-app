@@ -19,7 +19,7 @@ export function NewProposalForm() {
   const create = useCreateProposal();
   const form = useForm<IntakeForm>({
     resolver: zodResolver(intakeFormSchema),
-    defaultValues: toForm({ salespersonName: user.name }),
+    defaultValues: toForm({}),
   });
   // Stays busy while the next page opens, so a second click can't create a second proposal.
   const busy = create.isPending || create.isSuccess;
@@ -35,7 +35,7 @@ export function NewProposalForm() {
         )}
       >
         <Card title="Intake" description="Save at any point. Every field is needed before Claude writes the draft.">
-          <IntakeFields control={form.control} />
+          <IntakeFields control={form.control} salesperson={user.name} />
           <FormError error={create.error} />
           <Button type="submit" variant="dark" className="justify-self-start" disabled={busy}>
             {busy ? "Saving…" : "Save and continue"}
