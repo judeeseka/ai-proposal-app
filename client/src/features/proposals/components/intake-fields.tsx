@@ -1,11 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useSyncExternalStore } from "react";
 import type { Control } from "react-hook-form";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { getToday } from "@/lib/format-date";
 import { type IntakeForm, intakeFields } from "../utils";
 
 /** Sits with the fields it is printed beside, but nobody can put another person's name on a proposal. */
@@ -22,9 +23,15 @@ function SalespersonName({ name }: { name: string }) {
   );
 }
 
+const subscribe = () => () => {};
+
+/** Left out of the server render, because the server's day can differ from the visitor's. */
+const useToday = () => useSyncExternalStore(subscribe, getToday, () => undefined);
+
 type Props = { control: Control<IntakeForm>; salesperson: string; disabled?: boolean };
 
 export function IntakeFields({ control, salesperson, disabled }: Props) {
+  const today = useToday();
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-4 sm:grid-cols-2">
       <legend className="sr-only">Intake</legend>
@@ -38,7 +45,11 @@ export function IntakeFields({ control, salesperson, disabled }: Props) {
             <FormItem className={type === "area" ? "sm:col-span-2" : "content-start"}>
               <FormLabel>{label}</FormLabel>
               <FormControl describedBy={!!hint}>
-                {type === "area" ? <Textarea {...field} /> : <Input type={type} autoComplete="off" {...field} />}
+                {type === "area" ? (
+                  <Textarea {...field} />
+                ) : (
+                  <Input type={type} max={type === "date" ? today : undefined} autoComplete="off" {...field} />
+                )}
               </FormControl>
               {hint && <FormDescription>{hint}</FormDescription>}
               <FormMessage />

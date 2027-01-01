@@ -71,6 +71,7 @@ An approver cannot approve a proposal they wrote.
 
 - FR-4: Salespeople can save an incomplete intake as a draft.
 - FR-4a: The salesperson name is the owner's account name. Nobody can type another one.
+- FR-4b: The date of call can be today or earlier, never in the future.
 - FR-5: They can paste text or upload supporting material (TXT, MD or PDF, up to 4 MB each and 100,000 characters of text, with at most 10 items and 300,000 characters per proposal).
 - FR-5a: Files with no extractable text, such as scanned PDFs, are rejected with a clear message.
 - FR-5b: Before generation, Claude labels each item related, partly related or unrelated to the client and project, gives a reason and flags other client names. The salesperson keeps or removes flagged items.

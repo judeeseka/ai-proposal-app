@@ -18,6 +18,13 @@ export const formatMoment = (iso: string) => moment.format(new Date(iso));
 /** A date without a time, such as 2026-12-01. It must not shift with the visitor's time zone. */
 export const formatCalendarDay = (date: string) => calendarDay.format(new Date(`${date}T00:00:00Z`));
 
+/** The visitor's local day as YYYY-MM-DD, the form a date input uses. */
+export function getToday() {
+  const now = new Date();
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 const relative = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
 const HOUR = 60 * 60 * 1000;
 

@@ -80,3 +80,21 @@ test("Claude isn't asked until every intake field is filled in", async ({ page }
   await expect(page.getByText("Project scope is empty in the intake.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit for approval" })).toBeDisabled();
 });
+
+test("the date of call can be today but not later", async ({ page }) => {
+  await signIn(page, "tolu");
+  await page.goto("/dashboard/proposals/new");
+  const date = page.getByLabel("Date of call");
+  await expect(date).toHaveAttribute("max", /^\d{4}-\d{2}-\d{2}$/);
+  const today = (await date.getAttribute("max"))!;
+  const tomorrow = new Date(Date.parse(today) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  await page.getByLabel("Company name").fill("Dates Ltd");
+  await date.fill(tomorrow);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByText("Date of call can't be in the future.")).toBeVisible();
+
+  await date.fill(today);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Dates Ltd", level: 1 })).toBeVisible();
+});

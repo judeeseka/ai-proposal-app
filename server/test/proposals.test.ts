@@ -76,6 +76,7 @@ describe("list, create and intake", () => {
   it.each([
     [{ clientEmail: "nope" }, "client email"],
     [{ dateOfCall: "2026-02-30" }, "date of call"],
+    [{ dateOfCall: "9999-12-31" }, "Date of call can't be in the future."],
     [{ projectScope: "x".repeat(5001) }, "Project scope"],
     [{ clientName: "a\u0000b" }, "Client name"],
     [{ status: "approved" }, ""],

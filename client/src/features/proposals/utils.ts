@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { z } from "zod";
+import { getToday } from "@/lib/format-date";
 import type { Intake, Material, Notifications, Section, SectionKind } from "./types";
 
 /** What the salesperson fills in. Their own name comes from their account. */
@@ -36,7 +37,7 @@ export const intakeFormSchema = z.object({
   clientName: text("clientName"),
   clientEmail: text("clientEmail").pipe(z.union([z.literal(""), z.email()], "Enter a valid email address.")),
   companyName: text("companyName"),
-  dateOfCall: text("dateOfCall"),
+  dateOfCall: text("dateOfCall").refine((value) => value <= getToday(), "Date of call can't be in the future."),
   clientNeedsSummary: text("clientNeedsSummary"),
   projectScope: text("projectScope"),
   goalsAndObjectives: text("goalsAndObjectives"),
