@@ -40,9 +40,15 @@ If the only approver is locked out, run `npm run db:seed -w server -- --reset` f
 
 Coding rules are in `.claude/CLAUDE.md`, `client/CLAUDE.md` and `server/CLAUDE.md`.
 
+## Starting from a call note
+
+On **New proposal**, a salesperson can upload or paste a call note (TXT, MD or PDF). Claude copies its details into the intake, and the salesperson checks them before saving. A field that already has text keeps it until they choose. Notes about several clients, or about something else, are refused. The server leaves a field empty if its email, call date, price or duration isn't in the note.
+
+The note is never stored. Its Claude call is recorded in `generation_logs` without a proposal, and each person can read 20 notes every 15 minutes. `CLAUDE_NOTE_MODEL` in `server/.env` chooses the model, which is `claude-haiku-5-5` unless set.
+
 ## Generating a draft
 
-The intake is the source of truth. Generating or regenerating needs every intake field, and the app marks the empty ones instead of calling Claude. An incomplete intake can still be saved. If an answer is too brief, Claude leaves the detail out and its question appears beside the section as "Worth clarifying". To answer, add it to the intake and regenerate. The salesperson name always comes from the owner's account.
+The intake is the source of truth. Generating or regenerating needs every intake field, and the app marks the empty ones instead of calling Claude. An incomplete intake can still be saved. If an answer is too brief, Claude leaves the detail out and its question appears beside the section as "Worth clarifying". To answer, add it to the intake and regenerate, or mark it as checked if nothing needs to change. The salesperson name always comes from the owner's account.
 
 Generation runs in the background on Express, and the page checks for progress. New supporting material is checked for relevance first, and anything doubtful waits for the salesperson's decision. A run stops after 90 seconds, and each person can start 10 every 15 minutes. Every Claude call is recorded in `generation_logs`.
 
@@ -52,12 +58,14 @@ Generation runs in the background on Express, and the page checks for progress. 
 
 - Each section can be edited by hand or regenerated with an optional instruction. The intake wins if an instruction disagrees with it. Regenerated text waits beside the current text until the salesperson picks one. Each person can regenerate 30 sections every 15 minutes.
 - Price, date and company checks run again whenever a section is saved. A section is marked when the intake or material behind it changes.
+- Timeline and pricing can be edited in the draft but not regenerated. They are the same values as in the intake, so either place changes both.
+- **Mark as checked** settles a warning. It stays settled through later edits and drafts, and Claude is told not to repeat a settled question.
 - Saving from a page that is out of date is refused, so it can't overwrite newer text.
 - An approved, sent or declined proposal is changed by creating a new version. This copies it into a new draft and ends any client link. Older versions stay readable.
 
 ## Approval
 
-- The owner submits a draft once nothing is missing, so every intake field and section is filled in. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
+- The owner submits a draft once nothing is missing, so every intake field and section is filled in. Every warning must be settled too, so an approver doesn't receive open ones. The proposal is then locked until someone decides.
 - An approver who isn't the owner or an author approves it, or returns it with a comment. A returned proposal is edited in place and submitted again. A decision counts only for the submission the approver was reading.
 - The owner chooses one approver, and only that person is emailed. If they don't answer, **Ask another approver** emails someone else. The Approvals page shows every eligible approver what is waiting and who was asked, and any of them can decide.
 - A decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted can resend it from the proposal page. Only the emails that failed go out again.
