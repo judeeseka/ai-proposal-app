@@ -1,5 +1,5 @@
 import express, { Router } from "express";
-import { postDecision, postSubmit } from "../controllers/approval-controller.js";
+import { postDecision, postResend, postSubmit } from "../controllers/approval-controller.js";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { getPdf, getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
@@ -42,6 +42,7 @@ proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
 proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
 proposalRoutes.post("/:id/submit", validate(idSchema), postSubmit);
 proposalRoutes.post("/:id/decision", validate(decideApprovalSchema), postDecision);
+proposalRoutes.post("/:id/notifications/resend", validate(idSchema), postResend);
 proposalRoutes.post("/:id/send", validate(sendProposalSchema), postSend);
 proposalRoutes.post("/:id/link/revoke", validate(idSchema), postRevokeLink);
 proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMaterial);

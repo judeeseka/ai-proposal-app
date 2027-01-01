@@ -10,6 +10,7 @@ import { proposalQueries } from "../api/queries/proposals";
 import { ApprovalHistory } from "./approval-history";
 import { DeliveryPanel } from "./delivery-panel";
 import { DraftView } from "./draft-view";
+import { FailedEmails } from "./failed-emails";
 import { IntakeSummary } from "./intake-summary";
 import { MaterialList } from "./material-list";
 import { PdfButton } from "./pdf-button";
@@ -64,6 +65,9 @@ export function ProposalView({ id }: { id: string }) {
         }
       />
       <VersionBar proposal={proposal} />
+      {proposal.failedEmails && proposal.failedEmails.length > 0 && (
+        <FailedEmails proposalId={id} emails={proposal.failedEmails} />
+      )}
       {status === "changes_requested" && submission && <ReturnedNotice approval={submission} />}
       {proposal.hasPdf && proposal.delivery && <DeliveryPanel proposal={proposal} delivery={proposal.delivery} />}
       {proposal.canEdit ? (

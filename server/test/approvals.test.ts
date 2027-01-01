@@ -309,6 +309,97 @@ describe("emails", () => {
   });
 });
 
+describe("resending approval emails", () => {
+  const fail = () => t.mailer.send.mockRejectedValueOnce(new EmailError("The email service refused the message (400)."));
+  const about = (id: string) => t.sent.filter((message) => message.html.includes(id));
+  const resend = (p: { path: string }, cookie = owner.cookie) => t.post(`${p.path}/notifications/resend`, {}, cookie);
+
+  it("emails only the approver whose email failed, and only once", async () => {
+    await t.signedIn("approver");
+    const p = await ready();
+    fail();
+    const { failed, sent } = (await p.submit()).body.notifications;
+    expect(failed).toBe(1);
+    expect(sent).toBeGreaterThan(0);
+    const reached = about(p.id).map((message) => message.to.address);
+    const [missed, ...others] = (await p.read()).failedEmails;
+    expect(others).toEqual([]);
+    expect(missed).toMatchObject({ error: expect.stringContaining("(400)"), errorRef: expect.any(String) });
+    expect((await p.read(approver.cookie)).failedEmails).toEqual([]);
+
+    const clicks = await Promise.all([resend(p), resend(p)]);
+    expect(clicks.map((res) => res.status).sort()).toEqual([200, 409]);
+    expect(clicks.find((res) => res.status === 200)!.body.notifications).toMatchObject({ sent: 1, failed: 0 });
+    const again = about(p.id).slice(reached.length);
+    expect(again).toHaveLength(1);
+    expect(again[0]!.to.name).toBe(missed.name);
+    expect(reached).not.toContain(again[0]!.to.address);
+    expect(again[0]).toMatchObject({ senderName: owner.user.name, subject: "Approval needed: proposal for Acme" });
+    expect((await p.read()).failedEmails).toEqual([]);
+  });
+
+  it("is only for the person who submitted, and only while it waits", async () => {
+    const p = await ready();
+    fail();
+    await p.submit();
+    expect((await resend(p, approver.cookie)).status).toBe(409);
+    expect((await resend(p, (await t.signedIn("salesperson")).cookie)).status).toBe(404);
+    await p.decide({ decision: "approved" });
+    expect((await resend(p)).status).toBe(409);
+    expect((await p.read()).failedEmails).toEqual([]);
+  });
+
+  it("leaves out an approver who was deactivated", async () => {
+    const leaver = await t.createUser("approver");
+    const p = await ready();
+    t.mailer.send.mockImplementation(async (message) => {
+      if (message.to.address === leaver.email) throw new EmailError("Refused");
+      t.sent.push(message);
+      return { providerRef: "ref-1" };
+    });
+    await p.submit();
+    expect((await p.read()).failedEmails).toMatchObject([{ name: leaver.name }]);
+    await t.db.update(users).set({ status: "deactivated" }).where(eq(users.id, leaver.id));
+    expect((await p.read()).failedEmails).toEqual([]);
+    expect((await resend(p)).status).toBe(409);
+  });
+
+  it("lets the approver resend a decision, and offers it again if that fails too", async () => {
+    const p = await ready();
+    await p.submit();
+    const before = about(p.id).length;
+    fail();
+    await p.decide({ decision: "changes_requested", comment: "Shorter" });
+    expect((await resend(p)).status).toBe(409);
+    fail();
+    expect((await resend(p, approver.cookie)).body.notifications).toMatchObject({ sent: 0, failed: 1 });
+    expect((await p.read(approver.cookie)).failedEmails).toMatchObject([{ name: owner.user.name }]);
+    expect((await resend(p, approver.cookie)).body.notifications).toMatchObject({ sent: 1, failed: 0 });
+    const [message] = about(p.id).slice(before);
+    expect(message).toMatchObject({
+      to: { address: owner.user.email },
+      senderName: approver.user.name,
+      subject: "Changes requested: proposal for Acme",
+    });
+  });
+
+  it("offers an interrupted email again, but not one that is still being sent", async () => {
+    const p = await ready();
+    await p.submit();
+    const age = (ms: number) =>
+      t.db
+        .update(emailDeliveries)
+        .set({ status: "pending", createdAt: new Date(Date.now() - ms) })
+        .where(eq(emailDeliveries.recipient, approver.user.email));
+    await age(1_000);
+    expect(await p.read()).toMatchObject({ failedEmails: [], emailsSending: true });
+    expect((await resend(p)).status).toBe(409);
+    await age(61_000);
+    expect(await p.read()).toMatchObject({ failedEmails: [{ name: approver.user.name }], emailsSending: false });
+    expect((await resend(p)).body.notifications).toMatchObject({ sent: 1 });
+  });
+});
+
 describe("GET /api/approvals", () => {
   it("lists what this approver can decide, longest wait first", async () => {
     const author = await t.signedIn("approver");

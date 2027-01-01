@@ -4,6 +4,7 @@ import {
   createProposal,
   emailsTo,
   expectNoSidewaysScroll,
+  generate,
   openAs,
   send,
   signIn,
@@ -11,6 +12,7 @@ import {
   submit,
   wakeServer,
 } from "./steps.mts";
+import { people } from "./settings.mts";
 
 test("a failed draft and a failed email are shown, traceable and can be retried", async ({ page, browser }) => {
   const clientEmail = "client@flaky.example";
@@ -23,6 +25,14 @@ test("a failed draft and a failed email are shown, traceable and can be retried"
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("The draft is ready.")).toBeVisible();
   await submit(page);
+  const failed = page.getByRole("region", { name: "An email didn't send" });
+  await expect(failed.getByText("To Ada Approver")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expectNoSidewaysScroll(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await failed.getByRole("button", { name: "Resend email" }).click();
+  await expect(page.getByText("Email sent.")).toBeVisible();
+  await expect(failed).toHaveCount(0);
   await approve(await openAs(browser, "approver"), url);
 
   await page.reload();
@@ -41,6 +51,18 @@ test("a failed draft and a failed email are shown, traceable and can be retried"
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(activity.getByText(`Reference: ${reference}`)).toBeVisible();
   await expectNoSidewaysScroll(page);
+});
+
+test("a slow email isn't called failed", async ({ page }) => {
+  await signIn(page, "tolu");
+  await createProposal(page, "Slow Ltd", "client@slow.example");
+  await generate(page);
+  await submit(page);
+  await expect(page.getByText("Submitted for approval. The email is still on its way.")).toBeVisible();
+  await expect.poll(async () => (await emailsTo(people.approver.email)).some(({ subject }) => /Slow Ltd/.test(subject))).toBe(true);
+  await page.reload();
+  await expect(page.getByText("Waiting for an approver")).toBeVisible();
+  await expect(page.getByRole("region", { name: "An email didn't send" })).toHaveCount(0);
 });
 
 test("a sleeping server is explained, and the page then loads by itself", async ({ page }) => {

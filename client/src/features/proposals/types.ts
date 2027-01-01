@@ -86,6 +86,9 @@ export type Approval = {
 };
 export type Decision = "approved" | "changes_requested";
 
+/** The name is the person it was meant for. */
+export type FailedEmail = { id: string; name: string; error: string | null; errorRef: string | null };
+
 /** How many people were emailed about a change. The change is saved either way. */
 export type Notifications = {
   sent: number;
@@ -125,6 +128,10 @@ export type Proposal = {
   hasApprover: boolean;
   /** Newest first. */
   approvals: Approval[];
+  /** Approval emails that this user can send again. Missing when the server is older than this page. */
+  failedEmails?: FailedEmail[];
+  /** An approval email is still being sent. */
+  emailsSending?: boolean;
   isLatest: boolean;
   version: Intake & { status: ProposalStatus; versionNumber: number };
   /** Newest first. */

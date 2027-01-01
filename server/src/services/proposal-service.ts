@@ -4,7 +4,7 @@ import { clientLinks, emailDeliveries, proposals, proposalVersions, sections, su
 import { ConflictError, ForbiddenError, NotFoundError } from "../utils/errors/http-error.js";
 import type { Intake, ListProposalsRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
-import { findApprovers, listApprovals } from "./approval-queries.js";
+import { findApprovers, findUnsentEmails, listApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
@@ -92,6 +92,7 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
         getDelivery(db, version.id),
       ])
     : [[], { run: null, draftedFrom: null }, [], [], null];
+  const unsent = version && isLatest ? await findUnsentEmails(db, user, proposal, version) : null;
   const editable = canEdit(user, proposal) && isLatest && !!version && isEditable(version.status);
   const currentHash = version && hashInputs(version, materials);
 
@@ -112,6 +113,11 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
     /** False when nobody else could approve it. */
     hasApprover: approvers.length > 0,
     approvals,
+    /** Approval emails that this user can send again. */
+    failedEmails: (unsent?.emails ?? [])
+      .filter(({ sending }) => !sending)
+      .map(({ row, recipient }) => ({ id: row.id, name: recipient.name, error: row.error, errorRef: row.errorRef })),
+    emailsSending: unsent?.emails.some(({ sending }) => sending) ?? false,
     isLatest,
     version: version ?? null,
     versions: versions.map(({ versionNumber, status, createdAt }) => ({ versionNumber, status, createdAt })),

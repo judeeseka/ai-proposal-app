@@ -95,8 +95,11 @@ function askClaude(body: { system: string; model: string; messages: { content: s
   });
 }
 
-function sendEmail(email: Email) {
-  if (failsNow("email", email.recipients[0]!.address)) return Response.json({ message: "Mailbox busy" }, { status: 400 });
+async function sendEmail(email: Email) {
+  const request = email.subject.startsWith("Approval needed");
+  // Longer than the app makes anyone wait.
+  if (request && /slow/i.test(email.subject)) await new Promise((resolve) => setTimeout(resolve, 7_000));
+  if (failsNow("email", email.recipients[0]!.address) || (request && failsNow("request", email.subject))) return Response.json({ message: "Mailbox busy" }, { status: 400 });
   emails.push(email);
   return Response.json({ data: { ref: `ref-${emails.length}` } });
 }

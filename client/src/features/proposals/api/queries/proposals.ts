@@ -17,6 +17,8 @@ export const proposalQueries = {
       queryFn: () => getProposal(id, version),
       // Generating and sending finish on the server, so follow them until they end.
       refetchInterval: ({ state: { data } }) =>
-        data?.run?.status === "running" || data?.delivery?.lastSend?.status === "pending" ? POLL_MS : false,
+        data?.run?.status === "running" || data?.delivery?.lastSend?.status === "pending" || data?.emailsSending
+          ? POLL_MS
+          : false,
     }),
 };

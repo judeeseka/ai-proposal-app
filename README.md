@@ -57,13 +57,14 @@ Generation runs in the background on Express, and the page checks for progress. 
 
 - The owner submits a draft once nothing is missing, including the client email. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
 - An approver who isn't the owner or an author approves it, or returns it with a comment. A returned proposal is edited in place and submitted again. A decision counts only for the submission the approver was reading.
-- Submitting emails every approver who can decide, and a decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted is told. There is no resend, so check the Approvals page or tell them yourself.
+- Submitting emails every approver who can decide, and a decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted can resend it from the proposal page. Only the emails that failed go out again.
 - At least two people are needed, because nobody approves their own work.
 - Emailed links open the proposal after sign-in.
 
 ## Sending and the client's answer
 
 - The owner emails an approved proposal from its page. It becomes Sent only when Ensend accepts the message. A failure leaves it Approved, marked **Send failed**, with the reason and a retry.
+- People wait at most 5 seconds for any email. A slower one finishes in the background, and counts as failed only if Ensend refuses it or says nothing for 45 seconds.
 - The email links to `/p#token`, which works for 7 days without an account. The part after `#` never reaches a server log, and only its hash is stored.
 - **Send again** emails a new link, and the earlier one stops once that email is accepted. **End link** stops it straight away. A wrong client email needs a new version.
 - Replies go to the owner's account email.

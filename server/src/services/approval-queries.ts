@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/index.js";
-import { approvals, proposals, proposalVersions, users } from "../db/schema.js";
+import { approvals, emailDeliveries, proposals, proposalVersions, users } from "../db/schema.js";
 import type { SessionUser } from "./auth-service.js";
 import { canApprove } from "./proposal-policy.js";
+import { sendCutoff } from "./send-queries.js";
 
 /** Every submission of one version, newest first. */
 export function listApprovals(tx: Db, versionId: string) {
@@ -37,6 +38,44 @@ export async function findApprovers(
     .from(users)
     .where(and(eq(users.role, "approver"), eq(users.status, "active")));
   return approvers.filter((user) => canApprove(user, proposal, version));
+}
+
+/** The person told about a decision, unless their account was deactivated. */
+export const findOwner = (tx: Db, ownerId: string) =>
+  tx
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(and(eq(users.id, ownerId), eq(users.status, "active")));
+
+type Proposal = { ownerId: string; createdBy: string };
+type Version = Pick<typeof proposalVersions.$inferSelect, "id" | "status" | "createdBy">;
+
+/**
+ * Emails about the latest submission or decision that this user caused and that haven't been sent.
+ * Empty once the proposal has moved on, and leaves out people who no longer need the email.
+ */
+export async function findUnsentEmails(tx: Db, user: SessionUser, proposal: Proposal, version: Version) {
+  const [approval] = await tx
+    .select()
+    .from(approvals)
+    .where(eq(approvals.versionId, version.id))
+    .orderBy(desc(approvals.submittedAt))
+    .limit(1);
+  if (!approval || version.status !== (approval.decision ?? "pending_approval")) return null;
+  if (user.id !== (approval.decision ? approval.decidedBy : approval.submittedBy)) return null;
+
+  const kind = approval.decision ? "approval_decision" : "approval_request";
+  const rows = await tx
+    .select()
+    .from(emailDeliveries)
+    .where(and(eq(emailDeliveries.approvalId, approval.id), eq(emailDeliveries.kind, kind), ne(emailDeliveries.status, "sent")));
+  if (rows.length === 0) return null;
+  const people = approval.decision ? await findOwner(tx, proposal.ownerId) : await findApprovers(tx, proposal, version);
+  const emails = rows.flatMap((row) => {
+    const recipient = people.find(({ email }) => email === row.recipient);
+    return recipient ? [{ row, recipient, sending: row.status === "pending" && row.createdAt > sendCutoff() }] : [];
+  });
+  return { approval, emails };
 }
 
 const QUEUE_SIZE = 100;

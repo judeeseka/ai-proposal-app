@@ -59,6 +59,10 @@ export const submitProposal = async (id: string) =>
 export const decideApproval = async (id: string, body: { approvalId: string; decision: Decision; comment: string }) =>
   (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/decision`, body)).data.notifications;
 
+/** Only what failed is sent again. */
+export const resendEmails = async (id: string) =>
+  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/notifications/resend`)).data.notifications;
+
 /** The key stops a retry from emailing the client twice. */
 export const sendProposal = async (id: string, idempotencyKey: string) =>
   (

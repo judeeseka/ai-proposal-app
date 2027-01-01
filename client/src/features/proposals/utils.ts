@@ -106,7 +106,7 @@ export const findConcerns = (sections: Section[]) =>
 /** The change is saved even when an email fails, so this says both. */
 export function reportNotifications(done: string, { pending, failed, errorRef }: Notifications) {
   if (failed === 0) return toast.success(pending ? `${done} The email is still on its way.` : done);
-  toast.warning(`${done} ${failed === 1 ? "One email" : `${failed} emails`} didn't send, so tell them yourself.`, {
+  toast.warning(`${done} ${failed === 1 ? "One email" : `${failed} emails`} didn't send. You can resend ${failed === 1 ? "it" : "them"} from this page.`, {
     description: errorRef && `Reference: ${errorRef}`,
   });
 }

@@ -16,6 +16,7 @@ import {
   getProposalPdf,
   pasteMaterial,
   regenerateSection,
+  resendEmails,
   sendProposal,
   submitProposal,
   updateIntake,
@@ -131,6 +132,20 @@ export function useDecideApproval(id: string, approvalId: string) {
       reportNotifications(decision === "approved" ? "Proposal approved." : "Returned for changes.", notifications),
     onError: toastError,
     onSettled: useRefreshApprovals(),
+  });
+}
+
+export function useResendEmails(id: string) {
+  return useMutation({
+    mutationFn: () => resendEmails(id),
+    // The card stays and shows why if it failed again.
+    onSuccess: ({ pending, failed }) => {
+      if (failed > 0) toast.error("The email still didn't send. You can try again.");
+      else if (pending) toast("The email is still on its way.");
+      else toast.success("Email sent.");
+    },
+    onError: toastError,
+    onSettled: useRefreshProposals(),
   });
 }
 
