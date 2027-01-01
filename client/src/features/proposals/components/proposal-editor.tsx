@@ -96,7 +96,7 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
           disabled={locked || save.isPending}
           unsaved={isDirty || editing.length > 0}
           submitting={submitForApproval.isPending}
-          onSubmit={() => submitForApproval.mutate()}
+          onSubmit={(approverId) => submitForApproval.mutate(approverId)}
         />
         <DraftView
           proposal={proposal}

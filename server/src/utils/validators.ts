@@ -225,6 +225,19 @@ export const chooseTextSchema = noInputSchema.extend({
 
 /* Approval */
 
+export const submitSchema = idSchema.extend({
+  /** Can be left out when only one person could approve it. */
+  body: z.object({ approverId: z.uuid("Choose an approver.").optional() }).strict().optional(),
+});
+export type SubmitRequest = z.infer<typeof submitSchema>;
+
+export const askApproverSchema = idSchema.extend({
+  body: z
+    .object({ approvalId: z.uuid("Reload the page and try again."), approverId: z.uuid("Choose an approver.") })
+    .strict(),
+});
+export type AskApproverRequest = z.infer<typeof askApproverSchema>;
+
 export const decideApprovalSchema = idSchema.extend({
   body: z
     .object({

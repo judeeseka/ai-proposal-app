@@ -1,5 +1,5 @@
 import express, { Router } from "express";
-import { postDecision, postResend, postSubmit } from "../controllers/approval-controller.js";
+import { postApprover, postDecision, postResend, postSubmit } from "../controllers/approval-controller.js";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { getPdf, getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
@@ -10,6 +10,7 @@ import { limitGeneration, limitPdf, limitRegeneration } from "../middlewares/rat
 import { requireUser } from "../middlewares/session-middleware.js";
 import { validate } from "../middlewares/validate-middleware.js";
 import {
+  askApproverSchema,
   chooseTextSchema,
   createProposalSchema,
   decideApprovalSchema,
@@ -22,6 +23,7 @@ import {
   pasteMaterialSchema,
   regenerateSectionSchema,
   sendProposalSchema,
+  submitSchema,
   updateIntakeSchema,
   updateSectionSchema,
   uploadMaterialSchema,
@@ -40,7 +42,8 @@ proposalRoutes.get("/:id", validate(getProposalSchema), getProposalById);
 proposalRoutes.get("/:id/pdf", limitPdf, validate(getProposalSchema), getPdf);
 proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
 proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
-proposalRoutes.post("/:id/submit", validate(idSchema), postSubmit);
+proposalRoutes.post("/:id/submit", validate(submitSchema), postSubmit);
+proposalRoutes.post("/:id/approver", validate(askApproverSchema), postApprover);
 proposalRoutes.post("/:id/decision", validate(decideApprovalSchema), postDecision);
 proposalRoutes.post("/:id/notifications/resend", validate(idSchema), postResend);
 proposalRoutes.post("/:id/send", validate(sendProposalSchema), postSend);

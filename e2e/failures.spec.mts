@@ -61,7 +61,7 @@ test("a slow email isn't called failed", async ({ page }) => {
   await expect(page.getByText("Submitted for approval. The email is still on its way.")).toBeVisible();
   await expect.poll(async () => (await emailsTo(people.approver.email)).some(({ subject }) => /Slow Ltd/.test(subject))).toBe(true);
   await page.reload();
-  await expect(page.getByText("Waiting for an approver")).toBeVisible();
+  await expect(page.getByText(/^Waiting for Ada Approver/)).toBeVisible();
   await expect(page.getByRole("region", { name: "An email didn't send" })).toHaveCount(0);
 });
 

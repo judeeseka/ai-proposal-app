@@ -20,12 +20,13 @@ type Props = {
   /** Lists and other blocks, which can't go inside the description. */
   details?: ReactNode;
   confirmLabel: string;
+  confirmDisabled?: boolean;
   danger?: boolean;
   onConfirm: () => void;
 };
 
 /** Closes on confirm. The caller shows progress and errors where the change appears. */
-export function ConfirmDialog({ trigger, title, children, details, confirmLabel, danger, onConfirm }: Props) {
+export function ConfirmDialog({ trigger, title, children, details, confirmLabel, confirmDisabled, danger, onConfirm }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -42,6 +43,7 @@ export function ConfirmDialog({ trigger, title, children, details, confirmLabel,
           </DialogClose>
           <Button
             variant={danger ? "danger" : "primary"}
+            disabled={confirmDisabled}
             onClick={() => {
               setOpen(false);
               onConfirm();

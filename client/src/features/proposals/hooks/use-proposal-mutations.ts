@@ -5,6 +5,7 @@ import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { downloadPdf } from "@/lib/download-pdf";
 import { toastError } from "@/lib/toast-error";
 import {
+  askApprover,
   chooseText,
   createProposal,
   createVersion,
@@ -24,7 +25,7 @@ import {
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { Decision, Proposal, SectionKind } from "../types";
+import type { Approver, Decision, Proposal, SectionKind } from "../types";
 import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -117,9 +118,18 @@ export function useChooseText(id: string, kind: SectionKind) {
 
 export function useSubmitProposal(id: string) {
   return useMutation({
-    mutationFn: () => submitProposal(id),
+    mutationFn: (approverId?: string) => submitProposal(id, approverId),
     onSuccess: (notifications) => reportNotifications("Submitted for approval.", notifications),
     // The refresh can replace the panel, so a toast carries the reason.
+    onError: toastError,
+    onSettled: useRefreshApprovals(),
+  });
+}
+
+export function useAskApprover(id: string, approvalId: string) {
+  return useMutation({
+    mutationFn: ({ id: approverId }: Approver) => askApprover(id, { approvalId, approverId }),
+    onSuccess: (notifications, { name }) => reportNotifications(`${name} has been asked to approve this.`, notifications),
     onError: toastError,
     onSettled: useRefreshApprovals(),
   });

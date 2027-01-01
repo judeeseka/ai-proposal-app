@@ -215,6 +215,9 @@ export const approvals = pgTable(
     versionId: uuid("version_id").notNull().references(() => proposalVersions.id),
     submittedBy: uuid("submitted_by").notNull().references(() => users.id),
     submittedAt: time("submitted_at").notNull().defaultNow(),
+    /** Who was asked to decide, and emailed. Any eligible approver can still decide. Null when nobody could be asked. */
+    assignedTo: uuid("assigned_to").references(() => users.id),
+    assignedAt: time("assigned_at"),
     decidedBy: uuid("decided_by").references(() => users.id),
     decision: approvalDecision("decision"),
     comment: text("comment"),
@@ -224,6 +227,7 @@ export const approvals = pgTable(
   (t) => [
     uniqueIndex("approvals_one_open_per_version").on(t.versionId).where(sql`${t.decision} is null`),
     index("approvals_version_id_idx").on(t.versionId),
+    check("approvals_assignment_complete", sql`(${t.assignedTo} is null) = (${t.assignedAt} is null)`),
     check(
       "approvals_decision_complete",
       sql`(${t.decision} is null) = (${t.decidedBy} is null) and (${t.decision} is null) = (${t.decidedAt} is null)`,

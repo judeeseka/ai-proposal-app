@@ -68,10 +68,23 @@ export async function generate(page: Page) {
   await expect(page.getByText("The draft is ready.")).toBeVisible();
 }
 
-export async function submit(page: Page) {
+async function choose(page: Page, approver: string) {
+  await page.getByRole("dialog").getByLabel("Approver").click();
+  await page.getByRole("option", { name: approver }).click();
+}
+
+export async function submit(page: Page, approver = "Ada Approver") {
   await page.getByRole("button", { name: "Submit for approval" }).click();
+  await choose(page, approver);
   await page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Pending approval").first()).toBeVisible();
+}
+
+export async function askAnother(page: Page, approver: string) {
+  await page.getByRole("button", { name: "Ask another approver" }).click();
+  // Chosen already when there is only one other.
+  await expect(page.getByRole("dialog").getByLabel("Approver")).toHaveText(approver);
+  await page.getByRole("dialog").getByRole("button", { name: "Ask", exact: true }).click();
 }
 
 export async function approve(page: Page, url: string) {

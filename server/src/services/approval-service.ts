@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
 import { approvals, emailDeliveries, proposalVersions, sections } from "../db/schema.js";
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
 import { proposalUrl } from "../utils/proposal-url.js";
-import type { DecideApprovalRequest } from "../utils/validators.js";
+import type { AskApproverRequest, DecideApprovalRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import { approvalDecisionEmail, approvalRequestEmail } from "./approval-email.js";
 import { findApprovers, findOwner, findUnsentEmails, listPendingApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { type Email, notify } from "./delivery-service.js";
 import { canApprove } from "./proposal-policy.js";
-import { findProposal, latestVersion, lockDraft, touchProposal } from "./proposal-service.js";
+import { findProposal, latestVersion, lockDraft, requireEditable, touchProposal } from "./proposal-service.js";
 import { findBlockers } from "./submission-checks.js";
 
 type Recipient = { id: string; name: string; email: string };
@@ -50,7 +50,7 @@ async function prepareEmails(tx: Db, notice: Notice, recipients: Recipient[]): P
   const kind = notice.approval.decision ? ("approval_decision" as const) : ("approval_request" as const);
   const rows = await tx
     .insert(emailDeliveries)
-    // One action can send several emails, so each gets its own key. The status change happens once, so these do too.
+    // Each email gets its own key. The locked change happens once, so these do too.
     .values(
       recipients.map(({ email }) => ({
         kind,
@@ -59,6 +59,20 @@ async function prepareEmails(tx: Db, notice: Notice, recipients: Recipient[]): P
         idempotencyKey: randomUUID(),
       })),
     )
+    // Someone emailed about this before, now asked or emailed again. The new key stops the email service
+    // dropping it as a repeat, and the new start time makes it count as under way.
+    .onConflictDoUpdate({
+      target: [emailDeliveries.approvalId, emailDeliveries.kind, emailDeliveries.recipient],
+      set: {
+        status: "pending",
+        error: null,
+        errorRef: null,
+        providerRef: null,
+        sentAt: null,
+        idempotencyKey: sql`excluded.idempotency_key`,
+        createdAt: new Date(),
+      },
+    })
     .returning({
       id: emailDeliveries.id,
       idempotencyKey: emailDeliveries.idempotencyKey,
@@ -69,34 +83,83 @@ async function prepareEmails(tx: Db, notice: Notice, recipients: Recipient[]): P
 
 export const getApprovalQueue = (user: SessionUser) => listPendingApprovals(db, user);
 
+type Approver = Awaited<ReturnType<typeof findApprovers>>[number];
+
+/** Who to ask. Null when nobody can approve this yet, which doesn't stop a submission. */
+function chooseApprover(eligible: Approver[], approverId: string | undefined) {
+  if (approverId) {
+    const chosen = eligible.find(({ id }) => id === approverId);
+    if (!chosen) throw new UnprocessableEntityError("That person can't approve this proposal. Choose someone else.", "bad_approver");
+    return chosen;
+  }
+  if (eligible.length > 1) throw new UnprocessableEntityError("Choose who should approve this.", "no_approver");
+  return eligible[0] ?? null;
+}
+
 /** Locks the proposal for editing until an approver decides (FR-15). */
-export async function submitProposal(user: SessionUser, proposalId: string) {
+export async function submitProposal(user: SessionUser, proposalId: string, approverId?: string) {
   const emails = await db.transaction(async (tx) => {
     const version = await lockDraft(tx, user, proposalId);
     const draft = await tx.select().from(sections).where(eq(sections.versionId, version.id));
     const [blocker] = findBlockers(version, draft);
     if (blocker) throw new UnprocessableEntityError(`This isn't ready to submit. ${blocker}`, "not_ready");
+    const proposal = await findProposal(tx, user, proposalId);
+    const chosen = chooseApprover(await findApprovers(tx, proposal, version), approverId);
 
     await tx.update(proposalVersions).set({ status: "pending_approval" }).where(eq(proposalVersions.id, version.id));
     const [approval] = await tx
       .insert(approvals)
-      .values({ versionId: version.id, submittedBy: user.id })
+      .values({ versionId: version.id, submittedBy: user.id, assignedTo: chosen?.id, assignedAt: chosen && new Date() })
       .returning();
     await touchProposal(tx, proposalId);
     await logActivity(tx, {
       actor: { type: "user", id: user.id },
       action: "proposal.submitted",
+      targetUserId: chosen?.id,
       proposalId,
       versionId: version.id,
       details: { approvalId: approval!.id },
     });
 
-    const proposal = await findProposal(tx, user, proposalId);
-    return prepareEmails(
-      tx,
-      { sender: user, approval: approval!, proposalId, version },
-      await findApprovers(tx, proposal, version),
-    );
+    return prepareEmails(tx, { sender: user, approval: approval!, proposalId, version }, chosen ? [chosen] : []);
+  });
+  return notify({ type: "user", id: user.id }, emails);
+}
+
+/** Asks another approver while the proposal waits. Whoever was asked before can still decide. */
+export async function askApprover(
+  user: SessionUser,
+  proposalId: string,
+  { approvalId, approverId }: AskApproverRequest["body"],
+) {
+  const emails = await db.transaction(async (tx) => {
+    const proposal = await requireEditable(user, proposalId, tx);
+    const [version] = await latestVersion(tx, proposalId).for("update");
+    if (!version) throw new NotFoundError();
+    const [approval] = await tx
+      .select()
+      .from(approvals)
+      .where(and(eq(approvals.id, approvalId), eq(approvals.versionId, version.id), isNull(approvals.decision)));
+    if (!approval || version.status !== "pending_approval") {
+      throw new ConflictError("This proposal isn't waiting for approval.", "not_pending");
+    }
+    const chosen = chooseApprover(await findApprovers(tx, proposal, version), approverId)!;
+    // A second click. The first one has already sent the email.
+    if (approval.assignedTo === chosen.id) return [];
+    await tx
+      .update(approvals)
+      .set({ assignedTo: chosen.id, assignedAt: new Date() })
+      .where(eq(approvals.id, approval.id));
+    await touchProposal(tx, proposalId);
+    await logActivity(tx, {
+      actor: { type: "user", id: user.id },
+      action: "proposal.approver_asked",
+      targetUserId: chosen.id,
+      proposalId,
+      versionId: version.id,
+      details: { approvalId },
+    });
+    return prepareEmails(tx, { sender: user, approval, proposalId, version }, [chosen]);
   });
   return notify({ type: "user", id: user.id }, emails);
 }
@@ -159,19 +222,11 @@ export async function resendEmails(user: SessionUser, proposalId: string) {
     if (!unsent || failed.length === 0) {
       throw new ConflictError("There is no failed email to send again.", "nothing_to_resend");
     }
-    const rows = await tx
-      .update(emailDeliveries)
-      // A new key, or the email service could drop this as a repeat. A new start time, so it counts as under way.
-      .set({ status: "pending", error: null, errorRef: null, idempotencyKey: sql`gen_random_uuid()`, createdAt: new Date() })
-      .where(
-        inArray(
-          emailDeliveries.id,
-          failed.map(({ row }) => row.id),
-        ),
-      )
-      .returning({ id: emailDeliveries.id, idempotencyKey: emailDeliveries.idempotencyKey });
-    const notice = { sender: user, approval: unsent.approval, proposalId, version };
-    return failed.map(({ row, recipient }) => writeEmail(notice, recipient, rows.find(({ id }) => id === row.id)!));
+    return prepareEmails(
+      tx,
+      { sender: user, approval: unsent.approval, proposalId, version },
+      failed.map(({ recipient }) => recipient),
+    );
   });
   return notify({ type: "user", id: user.id }, emails);
 }

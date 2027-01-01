@@ -57,7 +57,8 @@ Generation runs in the background on Express, and the page checks for progress. 
 
 - The owner submits a draft once nothing is missing, including the client email. Warnings are listed but don't stop it. The proposal is then locked until someone decides.
 - An approver who isn't the owner or an author approves it, or returns it with a comment. A returned proposal is edited in place and submitted again. A decision counts only for the submission the approver was reading.
-- Submitting emails every approver who can decide, and a decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted can resend it from the proposal page. Only the emails that failed go out again.
+- The owner chooses one approver, and only that person is emailed. If they don't answer, **Ask another approver** emails someone else. The Approvals page shows every eligible approver what is waiting and who was asked, and any of them can decide.
+- A decision emails the owner. A failed email never undoes the change: it is recorded, and the person who acted can resend it from the proposal page. Only the emails that failed go out again.
 - At least two people are needed, because nobody approves their own work.
 - Emailed links open the proposal after sign-in.
 

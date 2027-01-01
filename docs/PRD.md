@@ -97,7 +97,7 @@ An approver cannot approve a proposal they wrote.
 - FR-15: A submitted proposal is locked for editing.
 - FR-16: The approver approves it, or requests changes with a required comment.
 - FR-17: Only an approved version can be sent.
-- FR-17a: Submitting emails every approver who can decide, and a decision emails the owner. Each email links to the proposal, which requires sign-in. A failed email is recorded and does not undo the change, and the person who submitted or decided can resend it.
+- FR-17a: The salesperson chooses one approver when submitting, and only that person is emailed. While it waits, the salesperson can ask another. Any eligible approver can still decide. A decision emails the owner. Each email links to the proposal, which requires sign-in. A failed email is recorded and does not undo the change, and the person who submitted or decided can resend it.
 - FR-18: Editing an approved or sent proposal creates a new version that needs approval again and revokes any old client link.
 
 ### 6.6 Final document and delivery

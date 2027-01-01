@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/index.js";
 import { approvals, emailDeliveries, proposals, proposalVersions, users } from "../db/schema.js";
@@ -10,11 +10,15 @@ import { sendCutoff } from "./send-queries.js";
 export function listApprovals(tx: Db, versionId: string) {
   const submitter = alias(users, "submitter");
   const decider = alias(users, "decider");
+  const asked = alias(users, "asked");
   return tx
     .select({
       id: approvals.id,
       submittedBy: submitter.name,
       submittedAt: approvals.submittedAt,
+      askedId: approvals.assignedTo,
+      askedName: asked.name,
+      askedAt: approvals.assignedAt,
       decision: approvals.decision,
       decidedBy: decider.name,
       decidedAt: approvals.decidedAt,
@@ -23,6 +27,7 @@ export function listApprovals(tx: Db, versionId: string) {
     .from(approvals)
     .innerJoin(submitter, eq(submitter.id, approvals.submittedBy))
     .leftJoin(decider, eq(decider.id, approvals.decidedBy))
+    .leftJoin(asked, eq(asked.id, approvals.assignedTo))
     .where(eq(approvals.versionId, versionId))
     .orderBy(desc(approvals.submittedAt));
 }
@@ -70,7 +75,9 @@ export async function findUnsentEmails(tx: Db, user: SessionUser, proposal: Prop
     .from(emailDeliveries)
     .where(and(eq(emailDeliveries.approvalId, approval.id), eq(emailDeliveries.kind, kind), ne(emailDeliveries.status, "sent")));
   if (rows.length === 0) return null;
-  const people = approval.decision ? await findOwner(tx, proposal.ownerId) : await findApprovers(tx, proposal, version);
+  const people = approval.decision
+    ? await findOwner(tx, proposal.ownerId)
+    : (await findApprovers(tx, proposal, version)).filter(({ id }) => !approval.assignedTo || id === approval.assignedTo);
   const emails = rows.flatMap((row) => {
     const recipient = people.find(({ email }) => email === row.recipient);
     return recipient ? [{ row, recipient, sending: row.status === "pending" && row.createdAt > sendCutoff() }] : [];
@@ -80,8 +87,10 @@ export async function findUnsentEmails(tx: Db, user: SessionUser, proposal: Prop
 
 const QUEUE_SIZE = 100;
 
-/** What this approver can decide, longest wait first. The conditions match canApprove. */
+/** What this approver can decide: what they were asked to first, then the longest wait. The conditions match canApprove. */
 export async function listPendingApprovals(tx: Db, user: SessionUser) {
+  const asked = alias(users, "asked");
+  const askedYou = sql<boolean>`coalesce(${approvals.assignedTo} = ${user.id}, false)`;
   const rows = await tx
     .select({
       proposalId: proposals.id,
@@ -90,8 +99,12 @@ export async function listPendingApprovals(tx: Db, user: SessionUser) {
       versionNumber: proposalVersions.versionNumber,
       ownerName: users.name,
       submittedAt: approvals.submittedAt,
+      /** Null when nobody in particular was asked. */
+      askedName: asked.name,
+      askedYou,
     })
     .from(approvals)
+    .leftJoin(asked, eq(asked.id, approvals.assignedTo))
     .innerJoin(proposalVersions, eq(proposalVersions.id, approvals.versionId))
     .innerJoin(proposals, eq(proposals.id, proposalVersions.proposalId))
     .innerJoin(users, eq(users.id, proposals.ownerId))
@@ -104,7 +117,7 @@ export async function listPendingApprovals(tx: Db, user: SessionUser) {
         ne(proposalVersions.createdBy, user.id),
       ),
     )
-    .orderBy(asc(approvals.submittedAt), asc(approvals.id))
+    .orderBy(desc(askedYou), asc(approvals.submittedAt), asc(approvals.id))
     .limit(QUEUE_SIZE + 1);
   return { approvals: rows.slice(0, QUEUE_SIZE), hasMore: rows.length > QUEUE_SIZE };
 }

@@ -53,7 +53,10 @@ async function ready(by: Person = owner) {
     path,
     versionId,
     read,
-    submit: (cookie = by.cookie) => t.post(`${path}/submit`, {}, cookie),
+    submit: (cookie = by.cookie, approverId: string | undefined = approver.user.id) =>
+      t.post(`${path}/submit`, { approverId }, cookie),
+    ask: async (approverId: string, cookie = by.cookie) =>
+      t.post(`${path}/approver`, { approvalId: (await read()).approvals[0].id, approverId }, cookie),
     decide: async (body: object, cookie = approver.cookie) =>
       t.post(`${path}/decision`, { approvalId: (await read()).approvals[0]?.id ?? crypto.randomUUID(), ...body }, cookie),
     setStatus: (status: Status) =>
@@ -245,21 +248,18 @@ describe("emails", () => {
       .where(eq(approvals.versionId, versionId))
       .then((rows) => rows.map((row) => row.delivery));
 
-  it("tells every active approver who can decide, once, then the owner", async () => {
+  it("tells only the chosen approver, once, then the owner", async () => {
     const author = await t.signedIn("approver");
-    const inactive = await t.createUser("approver", "deactivated");
+    await t.createUser("approver");
     const p = await ready(author);
     await t.send("patch", `${p.path}/intake`, author.cookie, { companyName: "<b>Acme</b>\n& Co" });
     const clicks = await Promise.all([p.submit(), p.submit()]);
 
     const requests = about(p.id);
     const addresses = requests.map((message) => message.to.address);
-    expect(addresses).toContain(approver.user.email);
-    expect(addresses).not.toContain(author.user.email);
-    expect(addresses).not.toContain(inactive.email);
-    expect(new Set(addresses).size).toBe(addresses.length);
+    expect(addresses).toEqual([approver.user.email]);
     expect(clicks.find((res) => res.status === 200)!.body).toEqual({
-      notifications: { sent: addresses.length, pending: 0, failed: 0, errorRef: null },
+      notifications: { sent: 1, pending: 0, failed: 0, errorRef: null },
     });
     expect(requests[0]!.senderName).toBe(author.user.name);
     expect(requests[0]!.replyTo).toBe(author.user.email);
@@ -267,7 +267,6 @@ describe("emails", () => {
     expect(requests[0]!.subject).toBe("Approval needed: proposal for <b>Acme</b> & Co");
     expect(requests[0]!.html).toContain("&lt;b&gt;Acme&lt;/b&gt; &amp; Co");
     expect(requests[0]!.html).toContain(`href="http://localhost:3000/dashboard/proposals/${p.id}"`);
-    expect(new Set(requests.map((message) => message.idempotencyKey)).size).toBe(requests.length);
 
     await p.decide({ decision: "changes_requested", comment: "Secret remark" });
     const decision = about(p.id).slice(requests.length);
@@ -309,19 +308,79 @@ describe("emails", () => {
   });
 });
 
+describe("choosing an approver", () => {
+  const about = (id: string) => t.sent.filter((message) => message.html.includes(id)).map((message) => message.to.address);
+
+  it("offers only people who can approve it, and only to the owner", async () => {
+    const author = await t.signedIn("approver");
+    const inactive = await t.createUser("approver", "deactivated");
+    const p = await ready(author);
+    const ids = (await p.read()).approvers.map(({ id }: { id: string }) => id);
+    expect(ids).toContain(approver.user.id);
+    for (const user of [author.user, inactive, owner.user]) {
+      expect(ids).not.toContain(user.id);
+      expect((await p.submit(author.cookie, user.id)).status).toBe(422);
+    }
+    expect((await p.read()).version.status).toBe("draft");
+    expect((await p.read(approver.cookie)).approvers).toEqual([]);
+  });
+
+  it("has to be told who, when several people could approve it", async () => {
+    await t.createUser("approver");
+    const p = await ready();
+    const res = await t.post(`${p.path}/submit`, {}, owner.cookie);
+    expect([res.status, res.body.error]).toEqual([422, "Choose who should approve this."]);
+  });
+
+  it("can ask someone else, then the first person again", async () => {
+    const second = await t.signedIn("approver");
+    const p = await ready();
+    await p.submit();
+    expect((await p.read()).approvals[0]).toMatchObject({ askedName: approver.user.name, askedAt: expect.any(String) });
+    const clicks = await Promise.all([p.ask(second.user.id), p.ask(second.user.id)]);
+    expect(clicks.map((res) => res.status)).toEqual([200, 200]);
+    expect(about(p.id)).toEqual([approver.user.email, second.user.email]);
+    expect((await p.read()).approvals).toMatchObject([{ askedName: second.user.name }]);
+    expect((await p.ask(approver.user.id)).body.notifications).toMatchObject({ sent: 1 });
+    expect(about(p.id)).toEqual([approver.user.email, second.user.email, approver.user.email]);
+    expect(await p.actions()).toContain("proposal.approver_asked");
+    // Someone who isn't the one being asked now can still step in.
+    expect((await p.decide({ decision: "approved" }, second.cookie)).status).toBe(200);
+    expect((await p.ask(second.user.id)).status).toBe(409);
+  });
+
+  it("is for the owner, and only with someone who can approve it", async () => {
+    const second = await t.signedIn("approver");
+    const p = await ready();
+    await p.submit();
+    expect((await p.ask(second.user.id, second.cookie)).status).toBe(403);
+    expect((await p.ask(second.user.id, (await t.signedIn("salesperson")).cookie)).status).toBe(404);
+    expect((await p.ask(owner.user.id)).status).toBe(422);
+    expect((await p.read()).approvals[0].askedName).toBe(approver.user.name);
+  });
+
+  it("says when the person asked can no longer approve it", async () => {
+    const leaver = await t.createUser("approver");
+    const p = await ready();
+    await p.submit(owner.cookie, leaver.id);
+    expect((await p.read()).askedUnavailable).toBe(false);
+    await t.db.update(users).set({ status: "deactivated" }).where(eq(users.id, leaver.id));
+    expect(await p.read()).toMatchObject({ askedUnavailable: true, hasApprover: true });
+    expect((await p.ask(approver.user.id)).status).toBe(200);
+    expect((await p.read()).askedUnavailable).toBe(false);
+  });
+});
+
 describe("resending approval emails", () => {
   const fail = () => t.mailer.send.mockRejectedValueOnce(new EmailError("The email service refused the message (400)."));
   const about = (id: string) => t.sent.filter((message) => message.html.includes(id));
   const resend = (p: { path: string }, cookie = owner.cookie) => t.post(`${p.path}/notifications/resend`, {}, cookie);
 
   it("emails only the approver whose email failed, and only once", async () => {
-    await t.signedIn("approver");
+    await t.createUser("approver");
     const p = await ready();
     fail();
-    const { failed, sent } = (await p.submit()).body.notifications;
-    expect(failed).toBe(1);
-    expect(sent).toBeGreaterThan(0);
-    const reached = about(p.id).map((message) => message.to.address);
+    expect((await p.submit()).body.notifications).toMatchObject({ sent: 0, failed: 1 });
     const [missed, ...others] = (await p.read()).failedEmails;
     expect(others).toEqual([]);
     expect(missed).toMatchObject({ error: expect.stringContaining("(400)"), errorRef: expect.any(String) });
@@ -330,10 +389,10 @@ describe("resending approval emails", () => {
     const clicks = await Promise.all([resend(p), resend(p)]);
     expect(clicks.map((res) => res.status).sort()).toEqual([200, 409]);
     expect(clicks.find((res) => res.status === 200)!.body.notifications).toMatchObject({ sent: 1, failed: 0 });
-    const again = about(p.id).slice(reached.length);
+    const again = about(p.id);
     expect(again).toHaveLength(1);
     expect(again[0]!.to.name).toBe(missed.name);
-    expect(reached).not.toContain(again[0]!.to.address);
+    expect(again[0]!.to.address).toBe(approver.user.email);
     expect(again[0]).toMatchObject({ senderName: owner.user.name, subject: "Approval needed: proposal for Acme" });
     expect((await p.read()).failedEmails).toEqual([]);
   });
@@ -352,12 +411,8 @@ describe("resending approval emails", () => {
   it("leaves out an approver who was deactivated", async () => {
     const leaver = await t.createUser("approver");
     const p = await ready();
-    t.mailer.send.mockImplementation(async (message) => {
-      if (message.to.address === leaver.email) throw new EmailError("Refused");
-      t.sent.push(message);
-      return { providerRef: "ref-1" };
-    });
-    await p.submit();
+    fail();
+    await p.submit(owner.cookie, leaver.id);
     expect((await p.read()).failedEmails).toMatchObject([{ name: leaver.name }]);
     await t.db.update(users).set({ status: "deactivated" }).where(eq(users.id, leaver.id));
     expect((await p.read()).failedEmails).toEqual([]);
@@ -401,6 +456,17 @@ describe("resending approval emails", () => {
 });
 
 describe("GET /api/approvals", () => {
+  it("puts what this approver was asked about first, and names who was asked otherwise", async () => {
+    const second = await t.signedIn("approver");
+    const [other, mine] = [await ready(), await ready()];
+    await other.submit();
+    await mine.submit(owner.cookie, second.user.id);
+    await t.db.update(approvals).set({ submittedAt: new Date("2021-01-01") }).where(eq(approvals.versionId, other.versionId));
+    const queue = (await t.get("/api/approvals", second.cookie)).body.approvals;
+    expect(queue[0]).toMatchObject({ proposalId: mine.id, askedYou: true });
+    expect(queue[1]).toMatchObject({ proposalId: other.id, askedYou: false, askedName: approver.user.name });
+  });
+
   it("lists what this approver can decide, longest wait first", async () => {
     const author = await t.signedIn("approver");
     const queue = async (cookie: string) =>

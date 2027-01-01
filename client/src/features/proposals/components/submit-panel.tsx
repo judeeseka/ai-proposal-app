@@ -1,22 +1,29 @@
+"use client";
+
 import { Send } from "lucide-react";
+import { useState } from "react";
 import { Card } from "@/components/common/card";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Notice } from "@/components/common/notice";
 import { Button } from "@/components/ui/button";
 import type { Proposal } from "../types";
 import { findConcerns } from "../utils";
+import { ApproverSelect } from "./approver-select";
 
 type Props = {
   proposal: Proposal;
   disabled: boolean;
   unsaved: boolean;
   submitting: boolean;
-  onSubmit: () => void;
+  /** Gets nobody when nobody can approve it yet. */
+  onSubmit: (approverId?: string) => void;
 };
 
 /** Lists what must be settled, then hands the proposal to an approver (FR-14, FR-15). */
 export function SubmitPanel({ proposal, disabled, unsaved, submitting, onSubmit }: Props) {
-  const { blockers, sections, hasApprover } = proposal;
+  const { blockers, sections, hasApprover, approvals, approvers = [] } = proposal;
+  const [picked, setPicked] = useState(approvals[0]?.askedId ?? "");
+  const chosen = approvers.find(({ id }) => id === picked) ?? (approvers.length === 1 ? approvers[0] : undefined);
   if (sections.length === 0) return null;
   const concerns = findConcerns(sections);
 
@@ -39,7 +46,8 @@ export function SubmitPanel({ proposal, disabled, unsaved, submitting, onSubmit 
       <ConfirmDialog
         title="Submit for approval?"
         confirmLabel="Submit"
-        onConfirm={onSubmit}
+        confirmDisabled={approvers.length > 0 && !chosen}
+        onConfirm={() => onSubmit(chosen?.id)}
         trigger={
           <Button
             variant="dark"
@@ -51,18 +59,22 @@ export function SubmitPanel({ proposal, disabled, unsaved, submitting, onSubmit 
           </Button>
         }
         details={
-          concerns.length > 0 && (
-            <Notice>
-              <p className="font-medium">Check these first. The approver sees them too.</p>
-              <ul className="mt-1 grid list-disc gap-1 pl-4">
-                {concerns.map((concern) => (
-                  <li key={concern}>{concern}</li>
-                ))}
-              </ul>
-            </Notice>
-          )
+          <>
+            {approvers.length > 0 && <ApproverSelect approvers={approvers} value={chosen?.id ?? ""} onChange={setPicked} />}
+            {concerns.length > 0 && (
+              <Notice>
+                <p className="font-medium">Check these first. The approver sees them too.</p>
+                <ul className="mt-1 grid list-disc gap-1 pl-4">
+                  {concerns.map((concern) => (
+                    <li key={concern}>{concern}</li>
+                  ))}
+                </ul>
+              </Notice>
+            )}
+          </>
         }
       >
+        {chosen && "Only the approver you choose is emailed. "}
         You can&apos;t change the proposal while it waits for a decision.
       </ConfirmDialog>
     </Card>

@@ -110,6 +110,16 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
     nextSteps: nextSteps(version?.salespersonName ?? null),
     /** What stops the owner from submitting it. */
     blockers: editable ? findBlockers(version, draft) : [],
+    /** Who the owner can ask, while it can be submitted or is waiting. */
+    approvers:
+      canEdit(user, proposal) && isLatest && (editable || version?.status === "pending_approval")
+        ? approvers.map(({ id, name }) => ({ id, name }))
+        : [],
+    /** The person asked has since been deactivated or can no longer approve. */
+    askedUnavailable:
+      version?.status === "pending_approval" &&
+      !!approvals[0]?.askedId &&
+      !approvers.some(({ id }) => id === approvals[0]!.askedId),
     /** False when nobody else could approve it. */
     hasApprover: approvers.length > 0,
     approvals,

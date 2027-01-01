@@ -57,6 +57,13 @@
       "when": 1798711024285,
       "tag": "0007_activity_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798808959302,
+      "tag": "0008_choose_approver",
+      "breakpoints": true
     }
   ]
 }

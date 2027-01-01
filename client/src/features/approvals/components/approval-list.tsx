@@ -11,7 +11,7 @@ import { approvalQueries } from "../api/queries/approvals";
 import { ApprovalCards } from "./approval-cards";
 import { ApprovalTable } from "./approval-table";
 
-/** Proposals this approver can decide, longest wait first. */
+/** Proposals this approver can decide. Those they were asked about come first, then the longest wait. */
 export function ApprovalList() {
   const { data, error, isFetching, refetch } = useQuery(approvalQueries.pending());
   const isWide = useMediaQuery("(min-width: 48rem)");
@@ -44,7 +44,7 @@ export function ApprovalList() {
   if (approvals.length === 0) {
     return (
       <EmptyState icon={ClipboardCheck} title="Nothing to approve">
-        Proposals appear here when a colleague submits them. Your own go to another approver.
+        Proposals appear here when a colleague submits them, whoever they asked. Your own go to another approver.
       </EmptyState>
     );
   }
@@ -54,7 +54,7 @@ export function ApprovalList() {
       <section aria-label="Waiting for approval" className="overflow-hidden rounded-card border border-line bg-surface">
         {isWide ? <ApprovalTable approvals={approvals} /> : <ApprovalCards approvals={approvals} />}
       </section>
-      {hasMore && <p className="text-ink-muted">These have waited longest. More appear as you work through them.</p>}
+      {hasMore && <p className="text-ink-muted">These come first. More appear as you work through them.</p>}
     </>
   );
 }

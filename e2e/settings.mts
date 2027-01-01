@@ -13,6 +13,7 @@ export const SENTRY_DSN = "https://key@sentry.invalid/1";
 
 export const people = {
   approver: { name: "Ada Approver", email: "ada@koya.example", role: "approver" },
+  bola: { name: "Bola Approver", email: "bola@koya.example", role: "approver" },
   sam: { name: "Sam Seller", email: "sam@koya.example", role: "salesperson" },
   tolu: { name: "Tolu Seller", email: "tolu@koya.example", role: "salesperson" },
   uche: { name: "Uche Seller", email: "uche@koya.example", role: "salesperson" },

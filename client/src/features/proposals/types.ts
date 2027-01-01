@@ -79,11 +79,16 @@ export type Approval = {
   id: string;
   submittedBy: string;
   submittedAt: string;
+  /** Who was asked to decide. Null when nobody in particular was. */
+  askedId?: string | null;
+  askedName?: string | null;
+  askedAt?: string | null;
   decision: Decision | null;
   decidedBy: string | null;
   decidedAt: string | null;
   comment: string | null;
 };
+export type Approver = { id: string; name: string };
 export type Decision = "approved" | "changes_requested";
 
 /** The name is the person it was meant for. */
@@ -124,6 +129,10 @@ export type Proposal = {
   nextSteps: string;
   /** What stops the owner from submitting it (FR-14). */
   blockers: string[];
+  /** Who the owner can ask to approve it. Missing when the server is older than this page. */
+  approvers?: Approver[];
+  /** The person asked can no longer approve it. */
+  askedUnavailable?: boolean;
   /** False when nobody else could approve it. */
   hasApprover: boolean;
   /** Newest first. */

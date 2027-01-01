@@ -24,6 +24,7 @@ const actions: Record<string, string> = {
   "proposal.candidate_kept": "Kept the new text",
   "proposal.candidate_discarded": "Kept the current text",
   "proposal.submitted": "Submitted for approval",
+  "proposal.approver_asked": "Asked another approver",
   "proposal.approval_request_email": "Emailed an approver",
   "proposal.approved": "Approved the proposal",
   "proposal.changes_requested": "Requested changes",

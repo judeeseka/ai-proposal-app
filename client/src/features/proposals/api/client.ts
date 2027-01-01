@@ -52,8 +52,13 @@ export const chooseText = async (id: string, kind: SectionKind, choice: "keep" |
   await apiClient.post(`/proposals/${id}/sections/${kind}/candidate`, { choice, revision });
 };
 
-export const submitProposal = async (id: string) =>
-  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/submit`)).data.notifications;
+/** Without an approver, the server picks the only one there is. */
+export const submitProposal = async (id: string, approverId?: string) =>
+  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/submit`, approverId && { approverId })).data
+    .notifications;
+
+export const askApprover = async (id: string, body: { approvalId: string; approverId: string }) =>
+  (await apiClient.post<{ notifications: Notifications }>(`/proposals/${id}/approver`, body)).data.notifications;
 
 /** Names the submission that was read, so a newer one can't be approved unseen. */
 export const decideApproval = async (id: string, body: { approvalId: string; decision: Decision; comment: string }) =>

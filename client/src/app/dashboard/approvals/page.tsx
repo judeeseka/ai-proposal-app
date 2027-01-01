@@ -9,7 +9,7 @@ export default async function ApprovalsPage() {
   await requireRole("approver");
   return (
     <>
-      <PageHeading title="Approvals" description="Proposals waiting for your decision, longest wait first." />
+      <PageHeading title="Approvals" description="Proposals waiting for a decision. The ones you were asked about come first." />
       <ApprovalList />
     </>
   );
