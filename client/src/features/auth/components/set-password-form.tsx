@@ -18,6 +18,9 @@ import { useSetPassword } from "../hooks/use-auth-mutations";
 import { type PasswordForm, passwordFormSchema } from "../utils";
 import { PasswordFields } from "./password-fields";
 
+/** The server understood the request and said no, as it does for a link that was used or has expired. */
+const isRefusal = (error: unknown) => (handleApiError(error).status ?? 500) < 500;
+
 /** Used by both the invite and the reset page. */
 export function SetPasswordForm() {
   const token = useLinkToken();
@@ -40,10 +43,10 @@ export function SetPasswordForm() {
   }
 
   if (link.isError) {
-    const refused = (handleApiError(link.error).status ?? 500) < 500;
+    const refused = isRefusal(link.error);
     return (
       <div className="grid gap-4">
-        <FormError error={link.error} />
+        <FormError error={link.error} hideReference={refused} />
         {!refused && (
           <Button variant="secondary" onClick={() => link.refetch()} disabled={link.isFetching}>
             Try again
@@ -76,7 +79,7 @@ export function SetPasswordForm() {
         onSubmit={form.handleSubmit(({ password }) => setPassword.mutate({ token: token ?? "", password }))}
       >
         <p className="wrap-anywhere">Hi {link.data.name}. Choose a password for your account.</p>
-        <FormError error={setPassword.error} />
+        <FormError error={setPassword.error} hideReference={isRefusal(setPassword.error)} />
         <div className="grid gap-1.5">
           <Label htmlFor="account-email">Email</Label>
           <Input id="account-email" type="email" autoComplete="username" value={link.data.email} readOnly />

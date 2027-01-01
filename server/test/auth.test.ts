@@ -136,9 +136,9 @@ describe("password links", () => {
     const check = await t.post("/api/auth/token/check", { token });
     expect(check.body).toEqual({ name: user.name, email: user.email, purpose: "invite" });
 
-    expect((await t.post("/api/auth/set-password", { token, password: "short" })).status).toBe(400);
-    expect((await t.post("/api/auth/set-password", { token, password: newPassword })).status).toBe(204);
-    await t.signIn(user.email, newPassword);
+    expect((await t.post("/api/auth/set-password", { token, password: "7 chars" })).status).toBe(400);
+    expect((await t.post("/api/auth/set-password", { token, password: "8 chars!" })).status).toBe(204);
+    await t.signIn(user.email, "8 chars!");
     expect((await t.post("/api/auth/set-password", { token, password: newPassword })).status).toBe(400);
   });
 

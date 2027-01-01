@@ -24,7 +24,7 @@ export async function clientLink(to: string) {
 /** Fills in the sign-in page that is already open. */
 export async function signInHere(page: Page, person: Person) {
   await page.getByLabel("Email").fill(people[person].email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 

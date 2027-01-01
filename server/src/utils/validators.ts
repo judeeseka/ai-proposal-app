@@ -32,7 +32,7 @@ export const setPasswordSchema = noInputSchema.extend({
       token,
       password: z
         .string({ error: "Enter a password." })
-        .min(12, "Use at least 12 characters.")
+        .min(8, "Use at least 8 characters.")
         .max(200, "Use at most 200 characters."),
     })
     .strict(),

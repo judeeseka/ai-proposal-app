@@ -7,7 +7,7 @@ export const loginFormSchema = z.object({
 
 export const passwordFormSchema = z
   .object({
-    password: z.string().min(12, "Use at least 12 characters.").max(200, "Use at most 200 characters."),
+    password: z.string().min(8, "Use at least 8 characters.").max(200, "Use at most 200 characters."),
     confirm: z.string(),
   })
   .refine((form) => form.password === form.confirm, {
