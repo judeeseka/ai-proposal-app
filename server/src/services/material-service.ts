@@ -3,6 +3,7 @@ import { type Db, db } from "../db/index.js";
 import { supportingFiles } from "../db/schema.js";
 import { NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
 import { extractText } from "../utils/extract-text.js";
+import { characters, requireLength } from "../utils/require-length.js";
 import { materialLimits } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
@@ -13,16 +14,9 @@ type NewMaterial = Pick<
   "source" | "filename" | "mimeType" | "sizeBytes" | "extractedText"
 >;
 
-const characters = (n: number) => `${n.toLocaleString("en")} characters`;
-
 async function addMaterial(user: SessionUser, proposalId: string, material: NewMaterial) {
   const length = material.extractedText.length;
-  if (length > materialLimits.characters) {
-    throw new UnprocessableEntityError(
-      `Each item can have up to ${characters(materialLimits.characters)}. This one has ${characters(length)}.`,
-      "too_long",
-    );
-  }
+  requireLength(material.extractedText, "Each item");
   await changeMaterial(user, proposalId, "proposal.material_added", async (tx) => {
     const [existing] = await tx
       .select({ items: count(), total: sql<string>`coalesce(sum(length(${supportingFiles.extractedText})), 0)` })

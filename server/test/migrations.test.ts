@@ -65,3 +65,27 @@ it("gives open proposals their owner's name and leaves the rest alone", async ()
     await rm(older, { recursive: true, force: true });
   }
 });
+
+it("records a call note that has no proposal in a database that is already in use", async () => {
+  const older = await mkdtemp(join(tmpdir(), "proposal-migrations-"));
+  const client = new PGlite();
+  try {
+    await cp("drizzle", older, { recursive: true });
+    const journalPath = join(older, "meta/_journal.json");
+    const journal = JSON.parse(await readFile(journalPath, "utf8")) as { entries: { idx: number }[] };
+    journal.entries = journal.entries.filter(({ idx }) => idx < 10);
+    await writeFile(journalPath, JSON.stringify(journal));
+    await migrate(drizzle(client), { migrationsFolder: older });
+    await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+    await client.exec(`
+      insert into users (id, name, email, role) values ('00000000-0000-4000-8000-000000000001', 'A', 'a@example.com', 'salesperson');
+      insert into generation_logs (user_id, kind, model, status, duration_ms)
+        values ('00000000-0000-4000-8000-000000000001', 'intake_note', 'm', 'success', 1);
+    `);
+    const { rows } = await client.query("select kind, proposal_id from generation_logs");
+    expect(rows).toEqual([{ kind: "intake_note", proposal_id: null }]);
+  } finally {
+    await client.close();
+    await rm(older, { recursive: true, force: true });
+  }
+});

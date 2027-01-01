@@ -92,7 +92,7 @@ const intakeText = (label: string, max: number) =>
 const latestToday = () => new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /** The salesperson's name isn't here, because it always comes from their account. */
-const intake = z
+export const intakeSchema = z
   .object({
     clientName: intakeText("Client name", 200),
     clientEmail: intakeText("Client email", 254).pipe(z.email("Enter a valid client email.").nullable().optional()),
@@ -113,8 +113,8 @@ const intake = z
   })
   .strict();
 
-export const createProposalSchema = noInputSchema.extend({ body: intake });
-export const updateIntakeSchema = idSchema.extend({ body: intake });
+export const createProposalSchema = noInputSchema.extend({ body: intakeSchema });
+export const updateIntakeSchema = idSchema.extend({ body: intakeSchema });
 
 /** The last row of the previous page: when it was updated, then its ID. */
 export const listProposalsSchema = noInputSchema.extend({
@@ -151,7 +151,7 @@ const materialParams = z
   .object({ id: z.uuid("That address isn't valid."), materialId: z.uuid("That address isn't valid.") })
   .strict();
 
-export const pasteMaterialSchema = idSchema.extend({
+const pastedText = {
   body: z
     .object({
       text: z
@@ -161,9 +161,9 @@ export const pasteMaterialSchema = idSchema.extend({
         .min(1, "Paste some text."),
     })
     .strict(),
-});
+};
 
-export const uploadMaterialSchema = idSchema.extend({
+const uploadedFile = {
   query: z
     .object({
       filename: z
@@ -175,7 +175,16 @@ export const uploadMaterialSchema = idSchema.extend({
     })
     .strict(),
   body: z.instanceof(Buffer, { error: "That file is empty." }).refine((data) => data.length > 0, "That file is empty."),
-});
+};
+
+export const pasteMaterialSchema = idSchema.extend(pastedText);
+export const uploadMaterialSchema = idSchema.extend(uploadedFile);
+
+/** A call note fills the form before there is a proposal, so it names none. */
+export const pasteNoteSchema = noInputSchema.extend(pastedText);
+export const uploadNoteSchema = noInputSchema.extend(uploadedFile);
+export type PasteNoteRequest = z.infer<typeof pasteNoteSchema>;
+export type UploadNoteRequest = z.infer<typeof uploadNoteSchema>;
 
 export const materialSchema = noInputSchema.extend({ params: materialParams });
 

@@ -4,7 +4,6 @@ import { claude, ClaudeError } from "../config/claude.js";
 import { type Db, db } from "../db/index.js";
 import {
   type Conflict,
-  generationLogs,
   generationRuns,
   type proposalVersions,
   type SectionKind,
@@ -17,6 +16,7 @@ import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude, type CallResult } from "./claude-service.js";
 import { materialRef, relevancePrompt, relevanceSchema } from "./generation-prompts.js";
+import { recordCall } from "./generation-log.js";
 import { INTERRUPTED } from "./generation-run-service.js";
 import { loadMaterials, needsDecision } from "./material-queries.js";
 import { lockDraft } from "./proposal-service.js";
@@ -178,10 +178,7 @@ async function recordFailure(run: Run, error: unknown) {
 }
 
 export async function logCall(run: Run, kind: "draft" | "regeneration" | "relevance_check", call: CallResult) {
-  if (call.problem) {
-    logger.warn({ referenceId: run.errorRef, kind, problem: call.problem }, "Claude call was not usable");
-  }
-  await db.insert(generationLogs).values({
+  const context = {
     runId: run.id,
     proposalId: run.version.proposalId,
     versionId: run.version.id,
@@ -189,10 +186,6 @@ export async function logCall(run: Run, kind: "draft" | "regeneration" | "releva
     kind,
     section: kind === "regeneration" ? run.section : null,
     model: claude.model,
-    ...call.usage,
-    stopReason: call.stopReason,
-    status: call.problem ? "failure" : "success",
-    durationMs: call.durationMs,
-    errorRef: call.problem ? run.errorRef : null,
-  });
+  };
+  await recordCall(context, run.errorRef, call);
 }

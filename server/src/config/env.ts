@@ -22,6 +22,8 @@ const envSchema = z
     API_KEY: z.string().min(32, "must be at least 32 characters"),
     ANTHROPIC_API_KEY: z.string().min(1),
     CLAUDE_MODEL: z.enum(claudeModels).default("claude-sonnet-5-5"),
+    /** Reads call notes into the intake. Copying details out needs less than writing a proposal. */
+    CLAUDE_NOTE_MODEL: z.enum(claudeModels).default("claude-haiku-5-5"),
     ENSEND_SECRET: z.string().min(1),
     ENSEND_SENDER_ADDRESS: z.email(),
     /** Checked by the seed command, the only code that needs them. */

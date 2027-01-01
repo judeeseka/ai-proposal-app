@@ -71,6 +71,13 @@
       "when": 1798820530869,
       "tag": "0009_salesperson_is_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798831888215,
+      "tag": "0010_call_notes",
+      "breakpoints": true
     }
   ]
 }

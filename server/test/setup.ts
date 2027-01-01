@@ -24,4 +24,5 @@ vi.mock("../src/config/mailer.js", async (importOriginal) => ({
 vi.mock("../src/config/claude.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/config/claude.js")>()),
   claude: { model: "claude-sonnet-5-5", ask: vi.fn() },
+  noteClaude: { model: "claude-haiku-5-5", ask: vi.fn() },
 }));

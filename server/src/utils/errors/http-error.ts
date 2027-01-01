@@ -60,6 +60,16 @@ export class DocumentError extends AppError {
   }
 }
 
+/** Claude failed while someone waited. The message says why and is safe to show. */
+export class ClaudeFailedError extends AppError {
+  constructor(
+    message: string,
+    override readonly referenceId: string,
+  ) {
+    super(502, message, "claude_failed");
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message = "The service is temporarily unavailable. Please try again.", code = "unavailable") {
     super(503, message, code);

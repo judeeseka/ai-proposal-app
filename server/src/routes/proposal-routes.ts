@@ -2,11 +2,12 @@ import express, { Router } from "express";
 import { postApprover, postDecision, postResend, postSubmit } from "../controllers/approval-controller.js";
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
+import { postNote, postNoteUpload } from "../controllers/note-controller.js";
 import { getPdf, getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
 import { patchSection, postChoice, postRegenerate } from "../controllers/section-controller.js";
 import { postRevokeLink, postSend } from "../controllers/send-controller.js";
 import { readFile } from "../middlewares/file-middleware.js";
-import { limitGeneration, limitPdf, limitRegeneration } from "../middlewares/rate-limit-middleware.js";
+import { limitGeneration, limitNotes, limitPdf, limitRegeneration } from "../middlewares/rate-limit-middleware.js";
 import { requireUser } from "../middlewares/session-middleware.js";
 import { validate } from "../middlewares/validate-middleware.js";
 import {
@@ -21,23 +22,27 @@ import {
   listProposalsSchema,
   materialSchema,
   pasteMaterialSchema,
+  pasteNoteSchema,
   regenerateSectionSchema,
   sendProposalSchema,
   submitSchema,
   updateIntakeSchema,
   updateSectionSchema,
   uploadMaterialSchema,
+  uploadNoteSchema,
 } from "../utils/validators.js";
 
 export const proposalRoutes = Router();
 
 proposalRoutes.use(requireUser);
 // Before the JSON parser, so the file arrives untouched.
+proposalRoutes.post("/notes/upload", limitNotes, readFile, validate(uploadNoteSchema), postNoteUpload);
 proposalRoutes.post("/:id/materials/upload", readFile, validate(uploadMaterialSchema), postUpload);
 // Larger than elsewhere, for pasted material. Only signed-in users can send it.
 proposalRoutes.use(express.json({ limit: "1mb" }));
 proposalRoutes.get("/", validate(listProposalsSchema), getProposals);
 proposalRoutes.post("/", validate(createProposalSchema), postProposal);
+proposalRoutes.post("/notes", limitNotes, validate(pasteNoteSchema), postNote);
 proposalRoutes.get("/:id", validate(getProposalSchema), getProposalById);
 proposalRoutes.get("/:id/pdf", limitPdf, validate(getProposalSchema), getPdf);
 proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);

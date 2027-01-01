@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "../db/index.js";
@@ -15,14 +15,17 @@ const shownDetails = z.object({
   result: z.enum(["succeeded", "needs_review", "failed"]).optional().catch(undefined),
 });
 
+/** Reading a call note comes before the proposal it is for, so the entry names none. */
+const isNote = eq(activityLogs.action, "proposal.note_read");
+
 const filters = {
   all: undefined,
-  proposals: isNotNull(activityLogs.proposalId),
-  accounts: isNull(activityLogs.proposalId),
+  proposals: or(isNotNull(activityLogs.proposalId), isNote),
+  accounts: and(isNull(activityLogs.proposalId), ne(activityLogs.action, "proposal.note_read")),
   failures: eq(activityLogs.outcome, "failure"),
 };
 
-/** Newest first. Approvers see everything; salespeople see their own proposals only, as they do elsewhere. */
+/** Newest first. Approvers see everything; salespeople see their own proposals and call notes only. */
 export async function listActivity(user: SessionUser, { cursor, filter }: ListActivityRequest["query"]) {
   const isApprover = user.role === "approver";
   if (filter === "accounts" && !isApprover) throw new ForbiddenError();
@@ -60,7 +63,7 @@ export async function listActivity(user: SessionUser, { cursor, filter }: ListAc
     .leftJoin(latest, eq(latest.proposalId, activityLogs.proposalId))
     .where(
       and(
-        isApprover ? undefined : eq(proposals.ownerId, user.id),
+        isApprover ? undefined : or(eq(proposals.ownerId, user.id), and(isNote, eq(activityLogs.actorId, user.id))),
         filters[filter],
         // Compared in the database, because it keeps microseconds that a JavaScript date loses.
         cursor
