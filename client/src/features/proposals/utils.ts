@@ -1,10 +1,10 @@
 import { toast } from "sonner";
 import { z } from "zod";
 import { getToday } from "@/lib/format-date";
-import type { Intake, Material, Notifications, Section, SectionKind } from "./types";
+import type { Intake, Material, NoteIntake, Notifications, Section, SectionKind } from "./types";
 
 /** What the salesperson fills in. Their own name comes from their account. */
-type IntakeField = Exclude<keyof Intake, "salespersonName">;
+export type IntakeField = Exclude<keyof Intake, "salespersonName">;
 type Field = { name: IntakeField; label: string; type: "text" | "email" | "date" | "area"; max: number; hint?: string };
 
 const shownAsWritten = "Shown in the proposal exactly as written.";
@@ -54,6 +54,23 @@ export const toForm = (intake: Partial<Intake>) =>
 /** The same rule as the server: a marker typed into a field is not an answer. */
 export const findEmptyFields = (values: IntakeForm) =>
   intakeFields.filter(({ name }) => !values[name] || /\[\s*NEEDS INPUT/i.test(values[name]));
+
+/** Text from a call note, for fields that already hold something else. */
+export type Suggestions = Partial<Record<IntakeField, string>>;
+
+/** Fills empty fields from a note. Where a field already says something else, a person chooses. */
+export function mergeNote(values: IntakeForm, intake: NoteIntake) {
+  const filled: { name: IntakeField; value: string }[] = [];
+  const differing: Suggestions = {};
+  for (const { name } of intakeFields) {
+    const value = intake[name];
+    const current = values[name].trim();
+    if (!value || value === current) continue;
+    if (current) differing[name] = value;
+    else filled.push({ name, value });
+  }
+  return { filled, differing };
+}
 
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const MAX_ITEMS = 10;

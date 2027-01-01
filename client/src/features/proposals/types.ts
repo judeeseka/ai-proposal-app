@@ -21,6 +21,9 @@ export type Intake = {
   estimatedPricing: string | null;
 };
 
+/** What a call note says. Null where it says nothing. */
+export type NoteIntake = Omit<Intake, "salespersonName">;
+
 export type ProposalSummary = Pick<Intake, "companyName" | "clientName" | "estimatedPricing"> & {
   id: string;
   status: ProposalStatus;

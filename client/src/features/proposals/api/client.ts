@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Decision, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult } from "../types";
+import type { Decision, NoteIntake, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult } from "../types";
 import type { IntakeForm } from "../utils";
 
 export const listProposals = async (cursor?: string, status?: ProposalStatus) =>
@@ -21,12 +21,22 @@ export const pasteMaterial = async (id: string, text: string) => {
 };
 
 /** The file is the whole request body. */
-export const uploadMaterial = async (id: string, file: File) => {
-  await apiClient.post(`/proposals/${id}/materials/upload`, file, {
+const postFile = <T>(path: string, file: File) =>
+  apiClient.post<T>(path, file, {
     params: { filename: file.name },
     headers: { "Content-Type": "application/octet-stream" },
   });
+
+export const uploadMaterial = async (id: string, file: File) => {
+  await postFile(`/proposals/${id}/materials/upload`, file);
 };
+
+/** Nothing is saved. The answer fills the form. */
+export const readNote = async (note: string | File) =>
+  (typeof note === "string"
+    ? await apiClient.post<{ intake: NoteIntake }>("/proposals/notes", { text: note })
+    : await postFile<{ intake: NoteIntake }>("/proposals/notes/upload", note)
+  ).data.intake;
 
 export const decideMaterial = async (id: string, materialId: string, kept: boolean) => {
   await apiClient.patch(`/proposals/${id}/materials/${materialId}`, { kept });

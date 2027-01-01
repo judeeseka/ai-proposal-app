@@ -16,6 +16,7 @@ import {
   generateDraft,
   getProposalPdf,
   pasteMaterial,
+  readNote,
   regenerateSection,
   resendEmails,
   sendProposal,
@@ -43,6 +44,11 @@ function useRefreshApprovals() {
 
 export function useCreateProposal() {
   return useMutation({ mutationFn: createProposal, onSettled: useRefreshProposals() });
+}
+
+/** Changes nothing on the server, so there is nothing to refresh. */
+export function useReadNote() {
+  return useMutation({ mutationFn: readNote });
 }
 
 export function useUpdateIntake(id: string) {

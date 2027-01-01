@@ -12,6 +12,7 @@ export const toFilter = (value: string | null): ActivityFilter =>
   value && Object.hasOwn(filterLabels, value) ? (value as ActivityFilter) : "all";
 
 const actions: Record<string, string> = {
+  "proposal.note_read": "Read a call note",
   "proposal.created": "Created the proposal",
   "proposal.intake_updated": "Updated the intake",
   "proposal.material_added": "Added supporting material",

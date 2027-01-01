@@ -22,6 +22,7 @@ Object.assign(process.env, {
   ANTHROPIC_API_KEY: "unused",
   ANTHROPIC_BASE_URL: "https://api.anthropic.com",
   CLAUDE_MODEL: "claude-sonnet-5-5",
+  CLAUDE_NOTE_MODEL: "claude-haiku-5-5",
   ENSEND_SECRET: "unused",
   ENSEND_SENDER_ADDRESS: "proposals@koya.example",
 });
@@ -43,6 +44,7 @@ pg.Pool = class extends Pool {
 
 type Email = { subject: string; recipients: { address: string }[]; message: string };
 type Prompt = {
+  note?: string;
   intake?: { companyName: string };
   material?: { ref: string }[];
   section?: string;
@@ -59,7 +61,26 @@ const failsNow = (kind: string, name: string) => {
   return true;
 };
 
+/** Copies "Company: Acme" and the like, and says nothing about the rest. */
+function readNote(note: string) {
+  const find = (label: string) => new RegExp(`^${label}: (.+)$`, "m").exec(note)?.[1] ?? "";
+  return {
+    kind: "one_client",
+    clientName: find("Client"),
+    clientEmail: find("Email"),
+    companyName: find("Company"),
+    dateOfCall: find("Date"),
+    clientNeedsSummary: find("Needs"),
+    projectScope: find("Scope"),
+    goalsAndObjectives: find("Goals"),
+    recommendedServices: find("Services"),
+    proposedTimeline: find("Timeline"),
+    estimatedPricing: find("Pricing"),
+  };
+}
+
 function writeAnswer(system: string, prompt: Prompt) {
+  if (prompt.note !== undefined) return readNote(prompt.note);
   if (system.startsWith("You check supporting material")) {
     return {
       items: (prompt.material ?? []).map(({ ref }) => ({ ref, relevance: "related", reason: "It fits.", otherClients: [] })),
@@ -81,7 +102,7 @@ function writeAnswer(system: string, prompt: Prompt) {
 
 function askClaude(body: { system: string; model: string; messages: { content: string }[] }) {
   const prompt = JSON.parse(body.messages[0]!.content) as Prompt;
-  if (failsNow("claude", prompt.intake?.companyName ?? "")) {
+  if (failsNow("claude", prompt.intake?.companyName ?? prompt.note ?? "")) {
     return Response.json({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }, { status: 529 });
   }
   return Response.json({
