@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useDecideMaterial, useDeleteMaterial } from "../hooks/use-proposal-mutations";
 import type { Material } from "../types";
 import { isUsed, needsDecision } from "../utils";
+import { MaterialText } from "./material-text";
 
 const labels = {
   related: { text: "Related", tone: "success" },
@@ -46,8 +47,7 @@ export function MaterialItem({ proposalId, item, canEdit, disabled }: Props) {
         {item.kept === false && <Chip>Left out</Chip>}
         {undecided && <Chip tone="warning">Needs your decision</Chip>}
       </div>
-      <p className="line-clamp-2 text-[13px] wrap-anywhere text-ink-muted">{item.preview}</p>
-      <p className="text-xs text-ink-muted">{item.characters.toLocaleString("en")} characters</p>
+      <MaterialText proposalId={proposalId} item={item} name={name} />
       {item.relevanceReason && <p className="text-[13px] wrap-anywhere">{item.relevanceReason}</p>}
       {!!item.otherClients?.length && (
         <p className="text-[13px] wrap-anywhere text-warning">Names other clients: {item.otherClients.join(", ")}</p>

@@ -50,15 +50,20 @@ export const relevance = pgEnum("relevance", ["related", "partly_related", "unre
 export const approvalDecision = pgEnum("approval_decision", ["approved", "changes_requested"]);
 export const clientDecision = pgEnum("client_decision", ["accepted", "declined"]);
 export const runStatus = pgEnum("run_status", ["running", "needs_review", "succeeded", "failed"]);
-export const generationKind = pgEnum("generation_kind", ["draft", "regeneration", "relevance_check"]);
+export const generationKind = pgEnum("generation_kind", ["draft", "regeneration", "relevance_check", "intake_note"]);
 
 export type SectionKind = (typeof sectionKind.enumValues)[number];
 
 /** Something in a generated section the salesperson should check (FR-10b). */
-export type SectionWarning = { code: string; message: string };
+export type SectionWarning = {
+  code: string;
+  message: string;
+  /** The salesperson has settled it, so nobody needs to see it again (FR-14). */
+  checked?: boolean;
+};
 
 /** Material that disagrees with the intake form. The form wins (FR-9). */
-export type Conflict = { field: string; formValue: string; materialValue: string; source: string };
+export type Conflict = { field: string; formValue: string; materialValue: string; source: string; checked?: boolean };
 
 /* Accounts */
 
@@ -353,7 +358,8 @@ export const generationLogs = pgTable(
   "generation_logs",
   {
     id: id(),
-    proposalId: uuid("proposal_id").notNull().references(() => proposals.id),
+    /** Null for a call note, which is read before there is a proposal. */
+    proposalId: uuid("proposal_id").references(() => proposals.id),
     versionId: uuid("version_id").references(() => proposalVersions.id),
     runId: uuid("run_id").references(() => generationRuns.id),
     /** Null when the call covers every section or none. */

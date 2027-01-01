@@ -6,6 +6,8 @@ import { downloadPdf } from "@/lib/download-pdf";
 import { toastError } from "@/lib/toast-error";
 import {
   askApprover,
+  checkConflict,
+  checkWarning,
   chooseText,
   createProposal,
   createVersion,
@@ -16,16 +18,18 @@ import {
   generateDraft,
   getProposalPdf,
   pasteMaterial,
+  readNote,
   regenerateSection,
   resendEmails,
   sendProposal,
   submitProposal,
   updateIntake,
   updateSection,
+  updateTerm,
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { Approver, Decision, Proposal, SectionKind } from "../types";
+import type { Approver, Conflict, Decision, Proposal, SectionKind, Term } from "../types";
 import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -43,6 +47,11 @@ function useRefreshApprovals() {
 
 export function useCreateProposal() {
   return useMutation({ mutationFn: createProposal, onSettled: useRefreshProposals() });
+}
+
+/** Changes nothing on the server, so there is nothing to refresh. */
+export function useReadNote() {
+  return useMutation({ mutationFn: readNote });
 }
 
 export function useUpdateIntake(id: string) {
@@ -100,6 +109,14 @@ export function useUpdateSection(id: string, kind: SectionKind) {
   });
 }
 
+export function useUpdateTerm(id: string, term: Term) {
+  return useMutation({
+    mutationFn: (body: { content: string; previous: string | null }) => updateTerm(id, term, body),
+    onSuccess: () => toast.success("Section saved. The intake has the same text."),
+    onSettled: useRefreshProposals(),
+  });
+}
+
 export function useRegenerateSection(id: string, kind: SectionKind) {
   return useMutation({
     mutationFn: (instruction: string) => regenerateSection(id, kind, instruction),
@@ -111,6 +128,23 @@ export function useChooseText(id: string, kind: SectionKind) {
   return useMutation({
     mutationFn: ({ choice, revision }: { choice: "keep" | "discard"; revision: number }) =>
       chooseText(id, kind, choice, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useCheckWarning(id: string, kind: SectionKind) {
+  return useMutation({
+    mutationFn: ({ warning, revision }: { warning: string | null; revision: number }) =>
+      checkWarning(id, kind, warning, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useCheckConflict(id: string) {
+  return useMutation({
+    mutationFn: (conflict: Conflict) => checkConflict(id, conflict),
     onError: toastError,
     onSettled: useRefreshProposals(),
   });

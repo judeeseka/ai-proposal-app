@@ -3,26 +3,20 @@ import { type Db, db } from "../db/index.js";
 import { supportingFiles } from "../db/schema.js";
 import { NotFoundError, UnprocessableEntityError } from "../utils/errors/http-error.js";
 import { extractText } from "../utils/extract-text.js";
+import { characters, requireLength } from "../utils/require-length.js";
 import { materialLimits } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
-import { lockDraft, requireEditable, touchProposal } from "./proposal-service.js";
+import { findProposal, lockDraft, requireEditable, touchProposal } from "./proposal-service.js";
 
 type NewMaterial = Pick<
   typeof supportingFiles.$inferInsert,
   "source" | "filename" | "mimeType" | "sizeBytes" | "extractedText"
 >;
 
-const characters = (n: number) => `${n.toLocaleString("en")} characters`;
-
 async function addMaterial(user: SessionUser, proposalId: string, material: NewMaterial) {
   const length = material.extractedText.length;
-  if (length > materialLimits.characters) {
-    throw new UnprocessableEntityError(
-      `Each item can have up to ${characters(materialLimits.characters)}. This one has ${characters(length)}.`,
-      "too_long",
-    );
-  }
+  requireLength(material.extractedText, "Each item");
   await changeMaterial(user, proposalId, "proposal.material_added", async (tx) => {
     const [existing] = await tx
       .select({ items: count(), total: sql<string>`coalesce(sum(length(${supportingFiles.extractedText})), 0)` })
@@ -85,6 +79,14 @@ export async function uploadMaterial(user: SessionUser, proposalId: string, file
 
 const isItem = (proposalId: string, id: string) =>
   and(eq(supportingFiles.id, id), eq(supportingFiles.proposalId, proposalId));
+
+/** The full text, for anyone who can open the proposal. */
+export async function getMaterialText(user: SessionUser, proposalId: string, id: string) {
+  await findProposal(db, user, proposalId);
+  const [row] = await db.select({ text: supportingFiles.extractedText }).from(supportingFiles).where(isItem(proposalId, id));
+  if (!row) throw new NotFoundError();
+  return row;
+}
 
 export const decideMaterial = (user: SessionUser, proposalId: string, id: string, kept: boolean) =>
   changeMaterial(user, proposalId, kept ? "proposal.material_kept" : "proposal.material_removed", async (tx) => {

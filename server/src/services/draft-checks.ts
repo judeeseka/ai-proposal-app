@@ -1,17 +1,22 @@
 import type { SectionWarning } from "../db/schema.js";
 import { findAmounts, findDates, findDurations, findPrices, sameDate } from "../utils/find-figures.js";
-import { type Draft, type DraftSection, draftSections, gaps, type PromptIntake, type PromptMaterial } from "./generation-prompts.js";
+import { type Draft, type DraftSection, draftSections, type PromptIntake, type PromptMaterial } from "./generation-prompts.js";
 
-export const hasMarker = (text: string) => /\[NEEDS INPUT:[^\]]+\]/.test(text);
+const asked = "Worth clarifying: ";
 
-/** A missing answer with no marker and no material behind it must be invented, so the draft is unusable (FR-8). */
-export const findUnmarkedGap = (draft: Partial<Pick<Draft, DraftSection>>, intake: PromptIntake, material: PromptMaterial[]) =>
-  material.length === 0
-    ? gaps.find(({ field, section }) => {
-        const text = draft[section];
-        return !intake[field] && text !== undefined && !hasMarker(text);
-      })?.label
-    : undefined;
+/** Claude asks these instead of guessing (FR-8). */
+export const toWarnings = (questions: string[]): SectionWarning[] =>
+  [...new Set(questions)].slice(0, 3).map((question) => ({ code: "clarify", message: `${asked}${question}` }));
+
+/** What Claude shouldn't ask again. */
+export const settledQuestions = (warnings: SectionWarning[]) =>
+  warnings.filter(({ code, checked }) => code === "clarify" && checked).map(({ message }) => message.slice(asked.length));
+
+/** Warnings about new text, where anything already settled stays settled if it comes back. */
+export function carryChecked(found: SectionWarning[], earlier: SectionWarning[]): SectionWarning[] {
+  const settled = earlier.filter(({ checked }) => checked);
+  return [...settled, ...found.filter(({ message }) => !settled.some((warning) => warning.message === message))];
+}
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -69,21 +74,21 @@ export function createSectionCheck(intake: PromptIntake, material: PromptMateria
     if (section === "introduction" && company && !mentions(text, company)) {
       warnings.push({ code: "company", message: `The introduction doesn't mention ${intake.companyName}.` });
     }
-    for (const gap of gaps) {
-      if (gap.section === section && !intake[gap.field] && !hasMarker(text)) {
-        warnings.push({
-          code: "from_material",
-          message: `The intake form has no ${gap.label}, so this text came from somewhere else. Please confirm it.`,
-        });
-      }
-    }
     return warnings;
   };
 }
 
 export function findWarnings(draft: Draft, intake: PromptIntake, material: PromptMaterial[]) {
   const check = createSectionCheck(intake, material);
-  return Object.fromEntries(draftSections.map((name) => [name, check(name, draft[name])])) as Record<
+  return Object.fromEntries(
+    draftSections.map((name) => [
+      name,
+      [
+        ...check(name, draft[name]),
+        ...toWarnings(draft.questions.filter(({ section }) => section === name).map(({ question }) => question)),
+      ],
+    ]),
+  ) as Record<
     DraftSection,
     SectionWarning[]
   >;

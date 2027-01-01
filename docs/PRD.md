@@ -37,9 +37,9 @@ An approver cannot approve a proposal they wrote.
 
 ## 5. User flow
 
-1. The salesperson signs in and fills in the intake form, optionally adding supporting material.
-2. The app flags missing information, and Claude generates a draft.
-3. The salesperson edits or regenerates sections and resolves every flagged gap.
+1. The salesperson signs in and fills in the intake form, by hand or from a call note that Claude reads. They check it, and can add supporting material.
+2. The app marks every empty intake field. Once all are filled in, Claude generates a draft.
+3. The salesperson edits or regenerates sections, and settles every warning.
 4. They submit it. The approver approves it or returns it with comments.
 5. The salesperson sends the approved proposal by email.
 6. The client opens the link and accepts or declines, with an optional reason.
@@ -58,27 +58,31 @@ An approver cannot approve a proposal they wrote.
 | Field                    | Key                    | Required to generate   |
 | ------------------------ | ---------------------- | ---------------------- |
 | Client name              | `client_name`          | Yes                    |
-| Client email             | `client_email`         | No, required to submit |
+| Client email             | `client_email`         | Yes                    |
 | Company name             | `company_name`         | Yes                    |
 | Date of call             | `date_of_call`         | Yes                    |
-| Salesperson name         | `salesperson_name`     | Yes, prefilled         |
+| Salesperson name         | `salesperson_name`     | From the account       |
 | Client needs             | `client_needs_summary` | Yes                    |
-| Project scope            | `project_scope`        | No, flagged if missing |
-| Goals and objectives     | `goals_and_objectives` | No, flagged if missing |
-| Services or deliverables | `recommended_services` | No, flagged if missing |
-| Timeline                 | `proposed_timeline`    | No, required to submit |
-| Pricing                  | `estimated_pricing`    | No, required to submit |
+| Project scope            | `project_scope`        | Yes                    |
+| Goals and objectives     | `goals_and_objectives` | Yes                    |
+| Services or deliverables | `recommended_services` | Yes                    |
+| Timeline                 | `proposed_timeline`    | Yes                    |
+| Pricing                  | `estimated_pricing`    | Yes                    |
 
 - FR-4: Salespeople can save an incomplete intake as a draft.
+- FR-4a: The salesperson name is the owner's account name. Nobody can type another one.
+- FR-4b: The date of call can be today or earlier, never in the future.
 - FR-5: They can paste text or upload supporting material (TXT, MD or PDF, up to 4 MB each and 100,000 characters of text, with at most 10 items and 300,000 characters per proposal).
 - FR-5a: Files with no extractable text, such as scanned PDFs, are rejected with a clear message.
 - FR-5b: Before generation, Claude labels each item related, partly related or unrelated to the client and project, gives a reason and flags other client names. The salesperson keeps or removes flagged items.
+- FR-5c: On a new proposal, they can upload or paste one call note, within the limits for one item in FR-5. Claude fills empty intake fields from it. Where a field already has different text, the salesperson keeps theirs or takes the note's. A note that isn't about one client's project is refused. Claude leaves out what the note doesn't say, and the server leaves out an email, call date, price or duration that the note doesn't contain. Nothing is saved until the salesperson saves the form, and the note itself is never stored.
+- FR-5d: The owner and approvers can open the full text of each item.
 
 ### 6.3 Generation
 
 - FR-6: Claude generates the introduction, project scope, recommended approach and deliverables.
-- FR-7: Timeline and pricing come directly from the intake. Claude never creates or changes them.
-- FR-8: Missing information appears as a visible `[NEEDS INPUT: …]` marker, not an assumption.
+- FR-7: Timeline and pricing come directly from the intake. Claude never creates or changes them, and only copies them from a call note.
+- FR-8: The intake is the source of truth. Claude is never called while an intake field is empty; each empty field is marked NEEDS INPUT instead. Where an answer is too brief, Claude writes only what it supports and asks a question beside the section, never an assumption.
 - FR-9: Supporting material is used where relevant and treated as reference information, never as commands. If it conflicts with the intake form, the form wins and the conflict is flagged.
 - FR-10: A failed generation keeps the inputs and offers a retry.
 - FR-10a: Claude returns JSON matching a defined schema. The server checks the stop reason, then validates the schema, section lengths and empty sections.
@@ -87,10 +91,10 @@ An approver cannot approve a proposal they wrote.
 
 ### 6.4 Review and editing
 
-- FR-11: Each section can be edited by hand.
+- FR-11: Each section can be edited by hand. So can timeline and pricing, which changes the intake too. They can't be regenerated.
 - FR-12: Any generated section can be regenerated with an optional instruction. Other sections stay unchanged.
 - FR-13: The salesperson can compare the new text with the old and keep either.
-- FR-14: Submission is blocked while a gap marker remains, or a timeline, price, client email or section is missing. Other warnings are shown but do not block it.
+- FR-14: Submission is blocked while a gap marker remains, any intake field is empty, a section is missing or a warning is open. The salesperson settles a warning by fixing its cause or marking it as checked, so an approver receives none. A settled warning stays settled if it returns, and Claude is told not to repeat a settled question.
 
 ### 6.5 Approval
 
@@ -114,7 +118,7 @@ An approver cannot approve a proposal they wrote.
 - FR-24: A dashboard lists proposals with client, company, owner, status and last update, with status filtering.
 - FR-25: An activity log records who did what, to which version and when, including failures.
 - FR-25a: An Activity page shows that log, newest first, with a filter for failures and each failure's reference ID. Salespeople see their own proposals. Approvers see everything, including account changes.
-- FR-26: A generation log records every Claude call, including regenerations and relevance checks: proposal, version, section, user, model, input, output and cache tokens, stop reason, status, duration and time.
+- FR-26: A generation log records every Claude call, including regenerations, relevance checks and call notes: proposal (none yet for a call note), version, section, user, model, input, output and cache tokens, stop reason, status, duration and time.
 
 ## 7. Proposal structure
 
@@ -143,6 +147,7 @@ An expired link is shown on a Sent proposal, and the salesperson can issue a new
 | Failure                                      | Expected behaviour                                                            |
 | -------------------------------------------- | ----------------------------------------------------------------------------- |
 | Claude timeout, rate limit or invalid output | Show the reason, keep existing content, allow retry                           |
+| Call note can't be read                      | Show the reason, leave the form and pasted text as they were, allow retry     |
 | PDF creation                                 | Keep the approval, show the error, allow retry                                |
 | Approval action                              | Leave the status unchanged and show the error                                 |
 | Email delivery                               | Mark Send failed, record the reason, allow retry                              |
@@ -168,7 +173,7 @@ React and Express are the base. The other choices are suggestions and can be cha
 | Frontend | Next.js, Typescript                                                                                       |
 | Backend  | Express.js REST API + typescript                                                                          |
 | Database | PostgreSQL, DrizzleORM                                                                                    |
-| AI       | Claude API, model set by configuration (`claude-sonnet-5-5` or `claude-haiku-5-5`), JSON output validated against a schema |
+| AI       | Claude API, model set by configuration (`claude-sonnet-5-5` or `claude-haiku-5-5`), JSON output validated against a schema. Call notes use a separate setting, `claude-haiku-5-5` by default |
 | Email    | Ensend(ensend.co), template found at client-email-template.md file                                        |
 | PDF      | @react-pdf/renderer on the Express server, generated on download from the approved version                |
 | Hosting  | Vercel - Next.js<br>Render - Express<br>Neon - PostgreSQL                                                                     |
@@ -180,7 +185,8 @@ React and Express are the base. The other choices are suggestions and can be cha
 | Scenario             | Passes when                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------- |
 | Normal generation    | Complete input produces a clear, structured proposal                                        |
-| Missing information  | Gaps are marked and nothing unsupported is invented                                         |
+| Missing information  | Empty fields are marked before Claude is called, and nothing unsupported is invented        |
+| Call note            | The fields match the note, and anything it doesn't say is left empty                          |
 | Supporting material  | Relevant details appear, unrelated files are flagged and embedded commands are not followed |
 | Section regeneration | Only the chosen section changes                                                             |
 | Human approval       | Sending before approval is refused, including by direct API call                            |

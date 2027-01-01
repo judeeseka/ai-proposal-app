@@ -110,6 +110,23 @@ describe("supporting material", () => {
     expect(await p.materials()).toEqual([]);
   });
 
+  it("gives the full text to the owner and approvers, and to nobody else", async () => {
+    const p = await draft();
+    const text = `Start ${"long ".repeat(100)}end`;
+    await p.paste(text);
+    const [item] = await p.materials();
+    expect(item.preview).toHaveLength(160);
+    const path = `${p.path}/materials/${item.id}`;
+    const [colleague, approver] = await Promise.all([t.signedIn("salesperson"), t.signedIn("approver")]);
+    for (const { cookie } of [owner, approver]) {
+      const res = await t.get(path, cookie);
+      expect([res.status, res.body]).toEqual([200, { text }]);
+    }
+    expect((await t.get(path, colleague.cookie)).status).toBe(404);
+    expect((await t.get(path)).status).toBe(401);
+    expect((await t.get(`${(await draft()).path}/materials/${item.id}`, owner.cookie)).status).toBe(404);
+  });
+
   it("clears relevance and decisions when the client changes, but not for other edits", async () => {
     const p = await draft();
     await t.db.insert(supportingFiles).values({

@@ -23,7 +23,6 @@ async function sentProposal(by: Person = owner) {
     clientName: "Ngozi",
     clientEmail: "ngozi@acme.example",
     companyName: "Acme",
-    salespersonName: "Sam",
     proposedTimeline: "6 weeks",
     estimatedPricing: "$5,000",
     clientNeedsSummary: "Private note about Acme",
@@ -65,7 +64,7 @@ describe("the link", () => {
     const before = (await p.log()).length;
     const res = await view(p.token);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ document: { title: "Proposal for Ngozi", preparedBy: "Sam" }, response: null });
+    expect(res.body).toMatchObject({ document: { title: "Proposal for Ngozi", preparedBy: owner.user.name }, response: null });
     expect(res.body.document.parts).toHaveLength(6);
     for (const secret of ["Internal warning", "Private note", p.id, p.versionId, owner.user.email]) {
       expect(res.text).not.toContain(secret);

@@ -55,7 +55,7 @@ export async function askClaude<T>(claude: Claude, question: Question<T>): Promi
     await onCall({ usage: reply.usage, stopReason: reply.stopReason, durationMs: durationMs(), problem });
     if ("output" in result) return result.output;
     if (reply.stopReason === "refusal") {
-      throw new ClaudeError("Claude declined to write this. Check the intake and material for anything unusual.");
+      throw new ClaudeError("Claude declined this request. Check what you entered for anything unusual.");
     }
   }
   throw new ClaudeError("Claude's answer wasn't usable, even after a second try. Please try again.");

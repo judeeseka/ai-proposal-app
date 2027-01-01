@@ -88,13 +88,22 @@ const intakeText = (label: string, max: number) =>
     .nullable()
     .optional();
 
-const intake = z
+/** The latest day it can be anywhere (UTC+14), so a user ahead of the server can still enter their own today. */
+const latestToday = () => new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** The salesperson's name isn't here, because it always comes from their account. */
+export const intakeSchema = z
   .object({
     clientName: intakeText("Client name", 200),
     clientEmail: intakeText("Client email", 254).pipe(z.email("Enter a valid client email.").nullable().optional()),
     companyName: intakeText("Company name", 200),
-    dateOfCall: intakeText("Date of call", 10).pipe(z.iso.date("Enter a valid date of call.").nullable().optional()),
-    salespersonName: intakeText("Salesperson name", 200),
+    dateOfCall: intakeText("Date of call", 10).pipe(
+      z.iso
+        .date("Enter a valid date of call.")
+        .refine((value) => value <= latestToday(), "Date of call can't be in the future.")
+        .nullable()
+        .optional(),
+    ),
     clientNeedsSummary: intakeText("Client needs", 5000),
     projectScope: intakeText("Project scope", 5000),
     goalsAndObjectives: intakeText("Goals and objectives", 5000),
@@ -104,8 +113,8 @@ const intake = z
   })
   .strict();
 
-export const createProposalSchema = noInputSchema.extend({ body: intake });
-export const updateIntakeSchema = idSchema.extend({ body: intake });
+export const createProposalSchema = noInputSchema.extend({ body: intakeSchema });
+export const updateIntakeSchema = idSchema.extend({ body: intakeSchema });
 
 /** The last row of the previous page: when it was updated, then its ID. */
 export const listProposalsSchema = noInputSchema.extend({
@@ -142,7 +151,7 @@ const materialParams = z
   .object({ id: z.uuid("That address isn't valid."), materialId: z.uuid("That address isn't valid.") })
   .strict();
 
-export const pasteMaterialSchema = idSchema.extend({
+const pastedText = {
   body: z
     .object({
       text: z
@@ -152,9 +161,9 @@ export const pasteMaterialSchema = idSchema.extend({
         .min(1, "Paste some text."),
     })
     .strict(),
-});
+};
 
-export const uploadMaterialSchema = idSchema.extend({
+const uploadedFile = {
   query: z
     .object({
       filename: z
@@ -166,7 +175,16 @@ export const uploadMaterialSchema = idSchema.extend({
     })
     .strict(),
   body: z.instanceof(Buffer, { error: "That file is empty." }).refine((data) => data.length > 0, "That file is empty."),
-});
+};
+
+export const pasteMaterialSchema = idSchema.extend(pastedText);
+export const uploadMaterialSchema = idSchema.extend(uploadedFile);
+
+/** A call note fills the form before there is a proposal, so it names none. */
+export const pasteNoteSchema = noInputSchema.extend(pastedText);
+export const uploadNoteSchema = noInputSchema.extend(uploadedFile);
+export type PasteNoteRequest = z.infer<typeof pasteNoteSchema>;
+export type UploadNoteRequest = z.infer<typeof uploadNoteSchema>;
 
 export const materialSchema = noInputSchema.extend({ params: materialParams });
 
@@ -206,6 +224,24 @@ export const updateSectionSchema = noInputSchema.extend({
   params: sectionParams,
   body: z.object({ content: plainText("A section", 6000).min(1, "A section can't be empty."), revision }).strict(),
 });
+
+/** Parts of the proposal that come straight from the intake, so they can be edited but not regenerated (FR-7). */
+export const termFields = { timeline: "proposedTimeline", pricing: "estimatedPricing" } as const;
+
+export const updateTermSchema = noInputSchema.extend({
+  params: z
+    .object({ id: z.uuid("That address isn't valid."), term: z.enum(["timeline", "pricing"], "That address isn't valid.") })
+    .strict(),
+  body: z
+    .object({
+      content: plainText("This section", 2000).min(1, "A section can't be empty."),
+      /** The text the person started from. */
+      previous: z.string("Reload the page and try again.").nullable(),
+    })
+    .strict(),
+});
+export type UpdateTermRequest = z.infer<typeof updateTermSchema>;
+
 export const regenerateSectionSchema = noInputSchema.extend({
   params: sectionParams,
   body: z
@@ -216,6 +252,21 @@ export const regenerateSectionSchema = noInputSchema.extend({
     })
     .strict(),
 });
+
+/** Names the warning by its text. Null confirms text that was written before the inputs changed. */
+export const checkWarningSchema = noInputSchema.extend({
+  params: sectionParams,
+  body: z.object({ warning: z.string("Choose a warning.").min(1).max(5000).nullable(), revision }).strict(),
+});
+export type CheckWarningRequest = z.infer<typeof checkWarningSchema>;
+
+const conflictText = z.string("Choose a warning.").max(5000);
+export const checkConflictSchema = idSchema.extend({
+  body: z
+    .object({ field: conflictText, formValue: conflictText, materialValue: conflictText, source: conflictText })
+    .strict(),
+});
+export type CheckConflictRequest = z.infer<typeof checkConflictSchema>;
 
 /** Ends the comparison between a section's current and regenerated text. */
 export const chooseTextSchema = noInputSchema.extend({

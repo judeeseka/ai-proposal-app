@@ -68,3 +68,4 @@ export function createClaude(model: ClaudeModel): Claude {
 }
 
 export const claude = createClaude(env.CLAUDE_MODEL);
+export const noteClaude = createClaude(env.CLAUDE_NOTE_MODEL);

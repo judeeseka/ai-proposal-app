@@ -1,17 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { EmailError } from "../src/config/mailer.js";
-import {
-  activityLogs,
-  approvals,
-  emailDeliveries,
-  proposals,
-  proposalVersions,
-  sectionKind,
-  sections,
-  users,
-} from "../src/db/schema.js";
-import { setup } from "./helpers.js";
+import { activityLogs, approvals, emailDeliveries, generationRuns, proposals, proposalVersions, sectionKind, sections, users } from "../src/db/schema.js";
+import { completeIntake, setup } from "./helpers.js";
 
 type Person = Awaited<ReturnType<typeof t.signedIn>>;
 type Status = (typeof proposalVersions.$inferSelect)["status"];
@@ -27,20 +18,9 @@ beforeEach(async () => {
   owner = await t.signedIn("salesperson");
 });
 
-const intake = {
-  clientName: "Ngozi",
-  clientEmail: "ngozi@acme.example",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
-
 /** A proposal that is ready to submit, without calling Claude. */
 async function ready(by: Person = owner) {
-  const { id } = (await t.post("/api/proposals", intake, by.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, by.cookie)).body as { id: string };
   const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   const versionId = version!.id;
   await t.db
@@ -96,7 +76,7 @@ describe("submitting", () => {
     expect(await p.actions()).toContain("proposal.submitted");
   });
 
-  it.each(["clientName", "clientEmail", "companyName", "dateOfCall", "salespersonName", "clientNeedsSummary", "proposedTimeline", "estimatedPricing"])(
+  it.each(Object.keys(completeIntake))(
     "is blocked while %s is empty",
     async (field) => {
       const p = await ready();
@@ -120,10 +100,48 @@ describe("submitting", () => {
     expect((await p.submit()).status).toBe(422);
   });
 
-  it("is blocked by a marker in the pricing or a missing section, but not by a warning", async () => {
+  it("is blocked by every open warning until the owner settles it", async () => {
     const p = await ready();
-    await p.setSection({ warnings: [{ code: "price", message: "Check" }], inputHash: "old" });
+    await p.setSection({
+      warnings: [{ code: "price", message: "Check" }, { code: "clarify", message: "Who?" }, { code: "date", message: "Old", checked: true }],
+      inputHash: "old",
+    });
+    const conflict = { field: "estimatedPricing", formValue: "$5,000", materialValue: "$8,000", source: "budget.txt" };
+    await t.db.insert(generationRuns).values({
+      proposalId: p.id, versionId: p.versionId, userId: owner.user.id, status: "succeeded", conflicts: [conflict], finishedAt: new Date(),
+    });
+    expect((await p.read()).blockers).toEqual([
+      "Introduction has 2 warnings to settle.",
+      "Introduction was written before the intake or material changed.",
+      "Supporting material disagrees with the intake in 1 place. Check each one.",
+    ]);
+    expect((await p.submit()).status).toBe(422);
+
+    const check = (warning: string | null, revision: number, cookie = owner.cookie) =>
+      t.post(`${p.path}/sections/introduction/check`, { warning, revision }, cookie);
+    const checkConflict = (body: object, cookie = owner.cookie) => t.post(`${p.path}/conflicts/check`, body, cookie);
+    const colleague = await t.signedIn("salesperson");
+    for (const [cookie, status] of [["", 401], [colleague.cookie, 404], [approver.cookie, 403]] as const) {
+      expect((await check("Check", 1, cookie)).status).toBe(status);
+      expect((await checkConflict(conflict, cookie)).status).toBe(status);
+    }
+    expect((await check("Something else", 1)).status).toBe(409);
+    expect((await checkConflict({ ...conflict, source: "other.txt" })).status).toBe(409);
+
+    expect((await check("Check", 1)).status).toBe(204);
+    expect((await check("Who?", 1)).status).toBe(409);
+    expect((await check("Who?", 2)).status).toBe(204);
+    expect((await check(null, 3)).status).toBe(204);
+    expect((await p.submit()).status).toBe(422);
+    expect((await checkConflict(conflict)).status).toBe(204);
     expect((await p.read()).blockers).toEqual([]);
+    expect((await p.actions()).filter((action) => action === "proposal.warning_checked")).toHaveLength(4);
+    expect((await p.submit()).status).toBe(200);
+    expect((await check("Check", 4)).status).toBe(409);
+  });
+
+  it("is blocked by a marker in the pricing or a missing section", async () => {
+    const p = await ready();
     await t.send("patch", `${p.path}/intake`, owner.cookie, { estimatedPricing: "[NEEDS INPUT: price]" });
     expect((await p.submit()).status).toBe(422);
     await t.send("patch", `${p.path}/intake`, owner.cookie, { estimatedPricing: "$1" });

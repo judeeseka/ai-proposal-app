@@ -4,7 +4,6 @@ import { claude, ClaudeError } from "../config/claude.js";
 import { type Db, db } from "../db/index.js";
 import {
   type Conflict,
-  generationLogs,
   generationRuns,
   type proposalVersions,
   type SectionKind,
@@ -17,9 +16,11 @@ import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude, type CallResult } from "./claude-service.js";
 import { materialRef, relevancePrompt, relevanceSchema } from "./generation-prompts.js";
+import { recordCall } from "./generation-log.js";
 import { INTERRUPTED } from "./generation-run-service.js";
 import { loadMaterials, needsDecision } from "./material-queries.js";
 import { lockDraft } from "./proposal-service.js";
+import { findEmptyFields } from "./submission-checks.js";
 
 /** Covers a whole run, including the relevance check and any retry. */
 const RUN_TIMEOUT_MS = 90_000;
@@ -47,14 +48,6 @@ type Task = {
   prepare: (tx: Db, version: Version) => Promise<Write>;
 };
 
-const required = {
-  clientName: "client name",
-  companyName: "company name",
-  dateOfCall: "date of call",
-  salespersonName: "salesperson name",
-  clientNeedsSummary: "client needs",
-} as const;
-
 const active = new Set<Promise<void>>();
 const shutdown = new AbortController();
 
@@ -73,9 +66,7 @@ const describeTarget = (section: SectionKind | null) => (section ? { section } :
 export async function startRun(user: SessionUser, proposalId: string, { section = null, instruction, prepare }: Task) {
   const { run, write } = await db.transaction(async (tx) => {
     const version = await lockDraft(tx, user, proposalId);
-    const missing = Object.entries(required).flatMap(([key, label]) =>
-      version[key as keyof typeof required] ? [] : [label],
-    );
+    const missing = findEmptyFields(version).map(({ label }) => label.toLowerCase());
     if (missing.length > 0) {
       throw new UnprocessableEntityError(`Fill in the ${missing.join(", ")} first.`, "intake_incomplete");
     }
@@ -187,10 +178,7 @@ async function recordFailure(run: Run, error: unknown) {
 }
 
 export async function logCall(run: Run, kind: "draft" | "regeneration" | "relevance_check", call: CallResult) {
-  if (call.problem) {
-    logger.warn({ referenceId: run.errorRef, kind, problem: call.problem }, "Claude call was not usable");
-  }
-  await db.insert(generationLogs).values({
+  const context = {
     runId: run.id,
     proposalId: run.version.proposalId,
     versionId: run.version.id,
@@ -198,10 +186,6 @@ export async function logCall(run: Run, kind: "draft" | "regeneration" | "releva
     kind,
     section: kind === "regeneration" ? run.section : null,
     model: claude.model,
-    ...call.usage,
-    stopReason: call.stopReason,
-    status: call.problem ? "failure" : "success",
-    durationMs: call.durationMs,
-    errorRef: call.problem ? run.errorRef : null,
-  });
+  };
+  await recordCall(context, run.errorRef, call);
 }

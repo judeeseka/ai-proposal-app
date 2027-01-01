@@ -9,6 +9,8 @@ export const limits = {
   generationsPerUser: 10,
   /** One section costs less than a draft, and there are four to work through. */
   regenerationsPerUser: 30,
+  /** Read by the cheaper model, but still paid for. */
+  notesPerUser: 20,
   /** Creating a PDF keeps the only instance busy for a moment. */
   pdfsPerUser: 60,
   /** For each visitor address, because clients have no account. */

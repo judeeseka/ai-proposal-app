@@ -33,7 +33,7 @@ export async function createVersion(user: SessionUser, proposalId: string) {
         clientEmail: previous.clientEmail,
         companyName: previous.companyName,
         dateOfCall: previous.dateOfCall,
-        salespersonName: previous.salespersonName,
+        salespersonName: user.name,
         clientNeedsSummary: previous.clientNeedsSummary,
         projectScope: previous.projectScope,
         goalsAndObjectives: previous.goalsAndObjectives,

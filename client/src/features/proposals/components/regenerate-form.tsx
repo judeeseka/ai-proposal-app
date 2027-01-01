@@ -43,8 +43,8 @@ export function RegenerateForm({ proposalId, kind, instruction, disabled, undeci
                 <Textarea autoFocus className="min-h-20" {...field} />
               </FormControl>
               <FormDescription>
-                Optional. You can add facts, but prices and dates belong in the intake. You compare the result before
-                anything changes.
+                Optional. You can add detail, but the intake wins if they disagree, and prices and dates belong there. You
+                compare the result before anything changes.
               </FormDescription>
               <FormMessage />
             </FormItem>

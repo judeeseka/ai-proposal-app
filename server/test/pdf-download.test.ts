@@ -20,7 +20,6 @@ async function proposal(status: (typeof proposalVersions.$inferSelect)["status"]
     clientEmail: "ngozi@acme.example",
     companyName: "Acme",
     dateOfCall: "2026-12-01",
-    salespersonName: "Sam",
     proposedTimeline: "6 weeks",
     estimatedPricing: "₦5,000,000",
   };
@@ -47,7 +46,7 @@ it("follows the template and keeps characters outside Latin-1", async () => {
   expect([res.status, res.type]).toEqual([200, "application/pdf"]);
   const { text } = await extractText(await getDocumentProxy(new Uint8Array(res.body as Buffer)), { mergePages: true });
   const inOrder = [
-    "Proposal for Ngọzi Ọbi", "Prepared by Sam", "1 December 2026", "1. Introduction", "introduction text",
+    "Proposal for Ngọzi Ọbi", `Prepared by ${owner.user.name}`, "1 December 2026", "1. Introduction", "introduction text",
     "2. Proposed solution", "Project scope", "Recommended approach", "3. Deliverables", "A dashboard",
     "4. Timeline", "6 weeks", "5. Pricing", "₦5,000,000", "6. Next steps", "Warm regards,", "Koya Talent", "1 / 1",
   ];

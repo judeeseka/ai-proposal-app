@@ -3,8 +3,9 @@ import { Card } from "@/components/common/card";
 import { DraftText } from "@/components/common/draft-text";
 import { Notice } from "@/components/common/notice";
 import { formatCalendarDay } from "@/lib/format-date";
-import type { Proposal, Section, SectionKind } from "../types";
-import { fieldLabels, sectionLabels } from "../utils";
+import type { Proposal, Section, SectionKind, Term } from "../types";
+import { missingTerm, sectionLabels } from "../utils";
+import { ConflictNotice } from "./conflict-notice";
 import { SectionText } from "./section-text";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -20,6 +21,7 @@ type Props = {
   proposal: Proposal;
   /** Replaces the plain text with something the owner can change. */
   renderSection?: (section: Section) => ReactNode;
+  renderTerm?: (term: Term, content: string | null) => ReactNode;
 };
 
 const readOnly = ({ content, warnings, outdated }: Section) => (
@@ -29,8 +31,11 @@ const readOnly = ({ content, warnings, outdated }: Section) => (
   </>
 );
 
+const readOnlyTerm = (term: Term, content: string | null) => <DraftText content={content ?? missingTerm(term)} />;
+
 /** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
-export function DraftView({ proposal: { version, sections, conflicts, nextSteps }, renderSection = readOnly }: Props) {
+export function DraftView({ proposal, renderSection = readOnly, renderTerm = readOnlyTerm }: Props) {
+  const { version, sections, nextSteps } = proposal;
   if (sections.length === 0) {
     return (
       <Card title="Draft">
@@ -46,19 +51,7 @@ export function DraftView({ proposal: { version, sections, conflicts, nextSteps 
 
   return (
     <Card title="Draft">
-      {conflicts.length > 0 && (
-        <Notice>
-          <p className="font-medium">Supporting material disagrees with the intake. The draft follows the intake.</p>
-          <ul className="mt-1 grid list-disc gap-1 pl-4">
-            {conflicts.map((conflict, i) => (
-              <li key={i}>
-                {fieldLabels[conflict.field]}: “{conflict.formValue}” in the intake, “{conflict.materialValue}” in{" "}
-                {conflict.source}
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      )}
+      <ConflictNotice proposal={proposal} />
       <article className="grid gap-6">
         <header>
           <p className="text-lg font-semibold wrap-anywhere">Proposal for {version.clientName}</p>
@@ -75,12 +68,8 @@ export function DraftView({ proposal: { version, sections, conflicts, nextSteps 
           {section("recommended_approach")}
         </Part>
         <Part title="3. Deliverables">{section("deliverables")}</Part>
-        <Part title="4. Timeline">
-          <DraftText content={version.proposedTimeline ?? "[NEEDS INPUT: timeline]"} />
-        </Part>
-        <Part title="5. Pricing">
-          <DraftText content={version.estimatedPricing ?? "[NEEDS INPUT: pricing]"} />
-        </Part>
+        <Part title="4. Timeline">{renderTerm("timeline", version.proposedTimeline)}</Part>
+        <Part title="5. Pricing">{renderTerm("pricing", version.estimatedPricing)}</Part>
         <Part title="6. Next steps">
           <DraftText content={nextSteps} />
         </Part>

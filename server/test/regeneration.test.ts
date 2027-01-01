@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { claude, ClaudeError, type ClaudeReply } from "../src/config/claude.js";
 import { generationLogs } from "../src/db/schema.js";
 import { generationsSettled } from "../src/services/generation-runner.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -16,30 +16,21 @@ beforeEach(async () => {
   ask.mockReset();
 });
 
-const intake = {
-  clientName: "Ngozi",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  projectScope: "Invoices",
-  goalsAndObjectives: "Fewer errors",
-  recommendedServices: "A workflow",
-  estimatedPricing: "$5,000",
-};
 const text = {
   introduction: "Thank you. We can help Acme.",
   projectScope: "Invoices.",
   recommendedApproach: "Map, build, test.",
   deliverables: "- A workflow",
   conflicts: [],
+  questions: [],
 };
 const reply = (output: unknown): ClaudeReply => ({
   text: JSON.stringify(output),
   stopReason: "end_turn",
   usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
 });
-const rewrite = (content: string, conflicts: object[] = []) => reply({ text: content, conflicts });
+const rewrite = (content: string, conflicts: object[] = [], questions: string[] = []) =>
+  reply({ text: content, conflicts, questions });
 const sent = (call: number) => JSON.parse(ask.mock.calls[call]![0].prompt);
 
 type Section = { kind: string; content: string; candidateContent: string | null; candidateWarnings: { code: string }[]; revision: number };
@@ -47,7 +38,7 @@ type Proposal = { sections: Section[]; run: Record<string, unknown>; materials: 
 const find = (proposal: Proposal, kind: string) => proposal.sections.find((section) => section.kind === kind)!;
 
 async function drafted(fields: object = {}, output: object = text) {
-  const { id } = (await t.post("/api/proposals", { ...intake, ...fields }, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", { ...completeIntake, ...fields }, owner.cookie)).body as { id: string };
   const path = `/api/proposals/${id}`;
   const read = async (): Promise<Proposal> => (await t.get(path, owner.cookie)).body.proposal;
   ask.mockResolvedValueOnce(reply(output));
@@ -115,22 +106,21 @@ it("replaces a waiting candidate, and a full draft clears it", async () => {
   expect(find(await p.read(), "deliverables")).toMatchObject({ candidateContent: null, revision: 4 });
 });
 
-it("needs a marker for a gap unless the salesperson filled it", async () => {
-  const marked = { ...text, projectScope: "[NEEDS INPUT: project scope]" };
-  const p = await drafted({ projectScope: "" }, marked);
+it("keeps Claude's questions with the new text", async () => {
+  const p = await drafted();
+  ask.mockResolvedValueOnce(rewrite("Invoices only.", [], ["Is payroll out of scope?"]));
+  const section = find(await p.run("project_scope"), "project_scope");
+  expect(section.candidateWarnings).toEqual([
+    { code: "clarify", message: "Worth clarifying: Is payroll out of scope?" },
+  ]);
+});
 
-  ask.mockResolvedValueOnce(rewrite("Invented")).mockResolvedValueOnce(rewrite("Invented again"));
-  expect((await p.run("project_scope")).run.status).toBe("failed");
-  expect(sent(0).missing).toEqual([{ information: "project scope", section: "projectScope" }]);
-
-  // Another section's gap doesn't matter here.
-  ask.mockResolvedValueOnce(rewrite("- A better workflow"));
-  expect((await p.run("deliverables")).run.status).toBe("succeeded");
-
-  ask.mockResolvedValueOnce(rewrite("Invoices only."));
-  const filled = find(await p.run("project_scope", { instruction: "The scope is invoices only" }), "project_scope");
-  expect(filled.candidateContent).toBe("Invoices only.");
-  expect(filled.candidateWarnings.map(({ code }) => code)).toEqual(["from_material"]);
+it("never calls Claude once an intake field has been cleared", async () => {
+  const p = await drafted();
+  await t.send("patch", `${p.path}/intake`, owner.cookie, { projectScope: "" });
+  const res = await p.start("introduction", { instruction: "Warmer" });
+  expect([res.status, res.body.error]).toEqual([422, "Fill in the project scope first."]);
+  expect(ask).not.toHaveBeenCalled();
 });
 
 it("checks new material first, and flags a conflict beside the new text", async () => {
@@ -162,7 +152,53 @@ it("needs the owner, an existing draft and a short instruction", async () => {
   expect((await p.start("introduction", { instruction: "x".repeat(1001) })).status).toBe(400);
   expect((await p.start("pricing")).status).toBe(400);
 
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body;
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body;
   expect((await t.post(`/api/proposals/${id}/sections/introduction/regenerate`, {}, owner.cookie)).status).toBe(409);
   expect(ask).not.toHaveBeenCalled();
+});
+
+it("keeps settled warnings settled through an edit, a rewrite and a new draft, and tells Claude", async () => {
+  const question = "Is payroll out of scope?";
+  const conflict = { field: "estimatedPricing", formValue: "$5,000", materialValue: "$8,000", source: "the budget" };
+  const output = {
+    ...text,
+    projectScope: "Invoices for $9,999.",
+    conflicts: [conflict],
+    questions: [{ section: "projectScope", question }],
+  };
+  const p = await drafted({}, output);
+  const path = `${p.path}/sections/project_scope`;
+  const scope = async () => {
+    const { warnings, candidateWarnings, revision } = find(await p.read(), "project_scope") as Section & { warnings: { message: string; checked?: boolean }[] };
+    return { warnings, candidateWarnings, revision };
+  };
+  const { warnings } = await scope();
+  expect(warnings).toHaveLength(2);
+  for (const { message } of warnings) {
+    await t.post(`${path}/check`, { warning: message, revision: (await scope()).revision }, owner.cookie);
+  }
+  const [reported] = (await p.read()).conflicts;
+  await t.post(`${p.path}/conflicts/check`, reported!, owner.cookie);
+  const settled = warnings.map((warning) => ({ ...warning, checked: true }));
+
+  await t.send("patch", path, owner.cookie, { content: "Still $9,999.", revision: (await scope()).revision });
+  expect((await scope()).warnings).toEqual(expect.arrayContaining(settled));
+
+  ask.mockResolvedValueOnce(rewrite("Now $9,999 or $1,234.", [], [question]));
+  await p.run("project_scope");
+  expect(sent(0).settledQuestions).toEqual([question]);
+  const { candidateWarnings } = await scope();
+  expect(candidateWarnings.filter((warning) => !("checked" in warning))).toEqual([
+    { code: "price", message: expect.stringContaining("$1,234") },
+  ]);
+  expect(candidateWarnings).toEqual(expect.arrayContaining(settled));
+
+  ask.mockResolvedValueOnce(reply(output));
+  await t.post(`${p.path}/generate`, { replace: true }, owner.cookie);
+  await generationsSettled();
+  expect(sent(1).settledQuestions).toEqual([question]);
+  const after = await p.read();
+  expect((await scope()).warnings).toEqual(expect.arrayContaining(settled));
+  expect((await scope()).warnings).toHaveLength(2);
+  expect(after.conflicts).toEqual([{ ...reported, checked: true }]);
 });

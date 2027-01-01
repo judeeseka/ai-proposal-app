@@ -17,7 +17,7 @@ async function finished(status: Status) {
   const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
   const [version] = await t.db
     .update(proposalVersions)
-    .set({ status })
+    .set({ status, salespersonName: "An old name" })
     .where(eq(proposalVersions.proposalId, id))
     .returning();
   await t.db
@@ -44,7 +44,7 @@ it("copies a sent proposal into a new draft, ends its link and keeps the old ver
   expect(latest).toMatchObject({
     canEdit: true,
     canRevise: false,
-    version: { versionNumber: 2, status: "draft", companyName: "Acme", estimatedPricing: "$5,000" },
+    version: { versionNumber: 2, status: "draft", companyName: "Acme", estimatedPricing: "$5,000", salespersonName: owner.user.name },
     versions: [{ versionNumber: 2 }, { versionNumber: 1, status: "sent" }],
     sections: [{ content: "Hello Acme", edited: true, revision: 1 }],
   });

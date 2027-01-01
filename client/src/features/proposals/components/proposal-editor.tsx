@@ -10,25 +10,26 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useGenerateDraft, useSubmitProposal, useUpdateIntake } from "../hooks/use-proposal-mutations";
-import type { Proposal, SectionKind } from "../types";
-import { type IntakeForm, intakeFields, intakeFormSchema, toForm } from "../utils";
+import type { Proposal, SectionKind, Term } from "../types";
+import { findEmptyFields, type IntakeForm, intakeFormSchema, termFields, toForm } from "../utils";
 import { DraftView } from "./draft-view";
 import { GeneratePanel } from "./generate-panel";
 import { IntakeFields } from "./intake-fields";
 import { MaterialList } from "./material-list";
 import { SectionPanel } from "./section-panel";
 import { SubmitPanel } from "./submit-panel";
+import { TermPanel } from "./term-panel";
 
 export function ProposalEditor({ proposal }: { proposal: Proposal }) {
   const save = useUpdateIntake(proposal.id);
   const generate = useGenerateDraft(proposal.id);
   const submitForApproval = useSubmitProposal(proposal.id);
-  const [editing, setEditing] = useState<SectionKind[]>([]);
+  const [editing, setEditing] = useState<(SectionKind | Term)[]>([]);
   const form = useForm<IntakeForm>({
     resolver: zodResolver(intakeFormSchema),
     defaultValues: toForm(proposal.version),
   });
-  const { isDirty } = form.formState;
+  const { isDirty, dirtyFields } = form.formState;
   useLeaveWarning(isDirty);
   const locked = proposal.run?.status === "running" || generate.isPending || submitForApproval.isPending;
 
@@ -43,13 +44,19 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
     ),
   );
 
-  /** Claude reads the saved intake, so save it first. Problems are shown on the form. */
+  /** Claude reads the saved intake, so it must be complete and saved first. Gaps are marked on the form (FR-8). */
   const prepareIntake = async () => {
     let ready = false;
     await form.handleSubmit(async (values) => {
-      const missing = intakeFields.filter(({ name, need }) => need === "generate" && !values[name]);
-      for (const { name, label } of missing) form.setError(name, { message: `${label} is needed to generate a draft.` });
-      if (missing[0]) return form.setFocus(missing[0].name);
+      const empty = findEmptyFields(values);
+      for (const { name, label } of empty) {
+        form.setError(name, { message: `NEEDS INPUT: add the ${label.toLowerCase()}.` });
+      }
+      if (empty[0]) {
+        form.setFocus(empty[0].name);
+        toast.error("Fill in the marked intake fields first. Claude writes only from what they say.");
+        return;
+      }
       try {
         if (isDirty) await saveIntake(values);
         ready = true;
@@ -60,6 +67,9 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
     return ready;
   };
 
+  const markEditing = (part: SectionKind | Term) => (open: boolean) =>
+    setEditing((parts) => [...parts.filter((item) => item !== part), ...(open ? [part] : [])]);
+
   const start = async (replace: boolean) => {
     if (await prepareIntake()) generate.mutate(replace);
   };
@@ -69,8 +79,8 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
       <div className="grid min-w-0 gap-6">
         <Form {...form}>
           <form noValidate onSubmit={submit}>
-            <Card title="Intake">
-              <IntakeFields control={form.control} disabled={locked} />
+            <Card title="Intake" description="Every field is needed before Claude writes the draft.">
+              <IntakeFields control={form.control} salesperson={proposal.ownerName} disabled={locked} />
               <FormError error={save.error} />
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" variant="secondary" disabled={locked || save.isPending || !isDirty}>
@@ -106,9 +116,19 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
               section={section}
               disabled={locked || save.isPending}
               onBeforeRegenerate={prepareIntake}
-              onEditing={(open) =>
-                setEditing((kinds) => [...kinds.filter((kind) => kind !== section.kind), ...(open ? [section.kind] : [])])
-              }
+              onEditing={markEditing(section.kind)}
+            />
+          )}
+          renderTerm={(term, content) => (
+            <TermPanel
+              proposalId={proposal.id}
+              term={term}
+              content={content}
+              disabled={locked || save.isPending}
+              unsavedIntake={!!dirtyFields[termFields[term]]}
+              onEditing={markEditing(term)}
+              // The form keeps its own copy, which would otherwise bring the old text back.
+              onSaved={(text) => form.resetField(termFields[term], { defaultValue: text })}
             />
           )}
         />

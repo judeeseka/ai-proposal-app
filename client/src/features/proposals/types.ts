@@ -21,6 +21,9 @@ export type Intake = {
   estimatedPricing: string | null;
 };
 
+/** What a call note says. Null where it says nothing. */
+export type NoteIntake = Omit<Intake, "salespersonName">;
+
 export type ProposalSummary = Pick<Intake, "companyName" | "clientName" | "estimatedPricing"> & {
   id: string;
   status: ProposalStatus;
@@ -47,7 +50,11 @@ export type Material = {
 
 export type SectionKind = "introduction" | "project_scope" | "recommended_approach" | "deliverables";
 
-type Warning = { code: string; message: string };
+/** Parts of the proposal that come straight from the intake. */
+export type Term = "timeline" | "pricing";
+
+/** Checked means the salesperson has settled it. */
+type Warning = { code: string; message: string; checked?: boolean };
 
 export type Section = {
   kind: SectionKind;
@@ -72,7 +79,13 @@ export type Run = {
   errorRef: string | null;
 };
 
-export type Conflict = { field: keyof Intake; formValue: string; materialValue: string; source: string };
+export type Conflict = {
+  field: Exclude<keyof Intake, "salespersonName">;
+  formValue: string;
+  materialValue: string;
+  source: string;
+  checked?: boolean;
+};
 
 /** One submission and its answer, which is null while it waits. */
 export type Approval = {

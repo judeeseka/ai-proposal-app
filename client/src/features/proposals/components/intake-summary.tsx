@@ -8,6 +8,10 @@ export function IntakeSummary({ intake }: { intake: Intake }) {
   return (
     <Card title="Intake">
       <dl className="grid gap-3">
+        <div>
+          <dt className="text-xs text-ink-muted">Salesperson name</dt>
+          <dd className="wrap-anywhere">{intake.salespersonName ?? "—"}</dd>
+        </div>
         {intakeFields.map(({ name, label, type }) => {
           const value = intake[name];
           return (

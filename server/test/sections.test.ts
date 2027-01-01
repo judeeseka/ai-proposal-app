@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { activityLogs, proposalVersions, type SectionKind, sections } from "../src/db/schema.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -12,19 +12,9 @@ beforeEach(async () => {
   owner = await t.signedIn("salesperson");
 });
 
-const intake = {
-  clientName: "Ngozi",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
-
 /** A proposal that already has a draft, without calling Claude. */
 async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body as { id: string };
   const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   const kinds: SectionKind[] = ["introduction", "project_scope", "recommended_approach", "deliverables"];
   await t.db
@@ -39,6 +29,7 @@ async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
       (await t.get(path, owner.cookie)).body.proposal.sections.find((s: { kind: string }) => s.kind === kind),
     edit: (kind: string, body: object, cookie = owner.cookie) =>
       t.send("patch", `${path}/sections/${kind}`, cookie, body),
+    editTerm: (term: string, body: object, cookie = owner.cookie) => t.send("patch", `${path}/terms/${term}`, cookie, body),
     choose: (kind: string, body: object, cookie = owner.cookie) =>
       t.post(`${path}/sections/${kind}/candidate`, body, cookie),
     setStatus: (status: "approved" | "pending_approval") =>
@@ -50,7 +41,7 @@ async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
 
 describe("editing a section", () => {
   it("changes only that section, checks it again and logs no text", async () => {
-    const p = await drafted({ inputHash: "old", warnings: [{ code: "from_material", message: "Confirm" }] });
+    const p = await drafted({ inputHash: "old", warnings: [{ code: "clarify", message: "Worth clarifying: who?" }] });
     expect((await p.edit("project_scope", { content: " Now $9,999. ", revision: 1 })).status).toBe(204);
     const { sections: saved } = await p.read();
     for (const section of saved) {
@@ -93,6 +84,46 @@ describe("editing a section", () => {
     expect((await p.edit("pricing", body)).status).toBe(400);
     await p.setStatus("pending_approval");
     expect((await p.edit("introduction", body)).status).toBe(409);
+  });
+});
+
+describe("editing the timeline or pricing", () => {
+  it.each([
+    ["timeline", "proposedTimeline", "6 weeks"],
+    ["pricing", "estimatedPricing", "$5,000"],
+  ])("saves the %s to the intake and leaves the sections current", async (term, field, previous) => {
+    const p = await drafted();
+    expect((await p.editTerm(term, { content: " New terms ", previous })).status).toBe(204);
+    const { version, sections: saved } = await p.read();
+    expect(version).toMatchObject({ ...completeIntake, [field]: "New terms" });
+    expect(saved.every((s: { outdated: boolean; revision: number }) => !s.outdated && s.revision === 1)).toBe(true);
+    expect(await p.logged("proposal.intake_updated")).toEqual([expect.objectContaining({ details: { fields: [field] } })]);
+  });
+
+  it.each([
+    [{ content: " ", previous: "$5,000" }, 400],
+    [{ content: "x".repeat(2001), previous: "$5,000" }, 400],
+    [{ content: "x" }, 400],
+    [{ content: "x", previous: "$4,000" }, 409],
+  ])("refuses %#", async (body, status) => {
+    const p = await drafted();
+    expect((await p.editTerm("pricing", body)).status).toBe(status);
+    expect((await p.read()).version.estimatedPricing).toBe("$5,000");
+  });
+
+  it("is for the owner and a draft, and neither can be regenerated", async () => {
+    const [colleague, approver] = await Promise.all([t.signedIn("salesperson"), t.signedIn("approver")]);
+    const p = await drafted();
+    const body = { content: "x", previous: "$5,000" };
+    const statuses = [];
+    for (const cookie of ["", colleague.cookie, approver.cookie]) statuses.push((await p.editTerm("pricing", body, cookie)).status);
+    expect(statuses).toEqual([401, 404, 403]);
+    expect((await p.editTerm("deliverables", body)).status).toBe(400);
+    for (const term of ["timeline", "pricing"]) {
+      expect((await t.post(`${p.path}/sections/${term}/regenerate`, {}, owner.cookie)).status).toBe(400);
+    }
+    await p.setStatus("pending_approval");
+    expect((await p.editTerm("pricing", body)).status).toBe(409);
   });
 });
 
