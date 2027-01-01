@@ -23,6 +23,7 @@ const text = {
   recommendedApproach: "Map, build, test.",
   deliverables: "- A workflow",
   conflicts: [],
+  questions: [],
 };
 const reply = (output: unknown, stopReason = "end_turn"): ClaudeReply => ({
   text: typeof output === "string" ? output : JSON.stringify(output),
@@ -112,6 +113,26 @@ describe("generating a draft", () => {
     await generationsSettled();
     expect(ask).not.toHaveBeenCalled();
     expect((await p.read()).run).toBeNull();
+  });
+
+  it("shows Claude's questions beside the section they are about, without blocking anything", async () => {
+    const questions = ["Who will use it?", "Who will use it?", "b?", "c?", "d?"];
+    ask.mockResolvedValueOnce(
+      reply({ ...text, questions: questions.map((question) => ({ section: "projectScope", question })) }),
+    );
+    const result = await (await draft()).run();
+    const warned = result.sections.filter((section: { warnings: object[] }) => section.warnings.length > 0);
+    expect(warned).toEqual([
+      expect.objectContaining({
+        kind: "project_scope",
+        content: text.projectScope,
+        warnings: ["Who will use it?", "b?", "c?"].map((question) => ({
+          code: "clarify",
+          message: `Worth clarifying: ${question}`,
+        })),
+      }),
+    ]);
+    expect(result.blockers).toEqual([]);
   });
 
   it("doesn't accept a marker as an answer", async () => {

@@ -22,13 +22,15 @@ const text = {
   recommendedApproach: "Map, build, test.",
   deliverables: "- A workflow",
   conflicts: [],
+  questions: [],
 };
 const reply = (output: unknown): ClaudeReply => ({
   text: JSON.stringify(output),
   stopReason: "end_turn",
   usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
 });
-const rewrite = (content: string, conflicts: object[] = []) => reply({ text: content, conflicts });
+const rewrite = (content: string, conflicts: object[] = [], questions: string[] = []) =>
+  reply({ text: content, conflicts, questions });
 const sent = (call: number) => JSON.parse(ask.mock.calls[call]![0].prompt);
 
 type Section = { kind: string; content: string; candidateContent: string | null; candidateWarnings: { code: string }[]; revision: number };
@@ -102,6 +104,15 @@ it("replaces a waiting candidate, and a full draft clears it", async () => {
   await t.post(`${p.path}/generate`, { replace: true }, owner.cookie);
   await generationsSettled();
   expect(find(await p.read(), "deliverables")).toMatchObject({ candidateContent: null, revision: 4 });
+});
+
+it("keeps Claude's questions with the new text", async () => {
+  const p = await drafted();
+  ask.mockResolvedValueOnce(rewrite("Invoices only.", [], ["Is payroll out of scope?"]));
+  const section = find(await p.run("project_scope"), "project_scope");
+  expect(section.candidateWarnings).toEqual([
+    { code: "clarify", message: "Worth clarifying: Is payroll out of scope?" },
+  ]);
 });
 
 it("never calls Claude once an intake field has been cleared", async () => {

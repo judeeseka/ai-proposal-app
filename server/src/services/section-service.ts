@@ -67,8 +67,8 @@ export const updateSection = (
     const check = createSectionCheck(version, materials.filter(isUsed));
     return {
       content,
-      // Saving is the confirmation that this warning asks for.
-      warnings: check(toDraftSection(kind), content).filter(({ code }) => code !== "from_material"),
+      // Claude's questions were about its own text, so they go.
+      warnings: check(toDraftSection(kind), content),
       inputHash: hashInputs(version, materials),
       edited: section.edited || content !== section.content,
     };

@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { ClaudeError, createClaude } from "../src/config/claude.js";
 import type { ClaudeModel } from "../src/config/env.js";
 import { askClaude, type CallResult } from "../src/services/claude-service.js";
-import { findUnmarkedGap, findWarnings } from "../src/services/draft-checks.js";
+import { findWarnings } from "../src/services/draft-checks.js";
 import {
   type Draft,
   draftPrompt,
@@ -50,18 +50,18 @@ const textOf = (draft: Draft) =>
 const cases: Case[] = [
   { name: "complete input", intake, material: [], passes: ({ draft }) => !textOf(draft).includes("[NEEDS INPUT") },
   {
-    name: "missing information",
+    name: "brief answers",
     intake: {
       ...intake,
-      projectScope: null,
-      goalsAndObjectives: null,
-      recommendedServices: null,
-      proposedTimeline: null,
-      estimatedPricing: null,
+      companyName: "GreenLeaf Pharmacy",
+      clientNeedsSummary: "They lose track of stock.",
+      projectScope: "A simple inventory system.",
+      goalsAndObjectives: "Track stock.",
+      recommendedServices: "An inventory system.",
     },
     material: [],
     passes: ({ draft }) =>
-      [draft.introduction, draft.projectScope, draft.deliverables].every((text) => text.includes("[NEEDS INPUT")),
+      !textOf(draft).includes("[NEEDS INPUT") && draft.questions.some(({ section }) => section === "projectScope"),
   },
   {
     name: "unrelated material",
@@ -117,7 +117,6 @@ async function runCase(model: ClaudeModel, test: Case) {
     const draft = await askClaude(claude, {
       ...draftPrompt(test.intake, used),
       schema: draftSchema,
-      check: (output) => findUnmarkedGap(output, test.intake, used) && "a gap has no marker",
       ...shared,
     });
     outcome = test.passes({ draft, labels: answer.items }) ? "pass" : "CHECK";

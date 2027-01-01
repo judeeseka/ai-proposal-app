@@ -40,7 +40,7 @@ async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
 
 describe("editing a section", () => {
   it("changes only that section, checks it again and logs no text", async () => {
-    const p = await drafted({ inputHash: "old", warnings: [{ code: "from_material", message: "Confirm" }] });
+    const p = await drafted({ inputHash: "old", warnings: [{ code: "clarify", message: "Worth clarifying: who?" }] });
     expect((await p.edit("project_scope", { content: " Now $9,999. ", revision: 1 })).status).toBe(204);
     const { sections: saved } = await p.read();
     for (const section of saved) {

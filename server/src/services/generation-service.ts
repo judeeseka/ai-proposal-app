@@ -5,7 +5,7 @@ import { type SectionKind, sections } from "../db/schema.js";
 import { ConflictError } from "../utils/errors/http-error.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude } from "./claude-service.js";
-import { createSectionCheck, findUnmarkedGap, findWarnings, hasMarker } from "./draft-checks.js";
+import { createSectionCheck, findWarnings, toWarnings } from "./draft-checks.js";
 import {
   type Draft,
   draftPrompt,
@@ -37,7 +37,6 @@ export const startGeneration = (user: SessionUser, proposalId: string, replace: 
         const draft = await askClaude(claude, {
           ...draftPrompt(run.version, used),
           schema: draftSchema,
-          check: (output) => findUnmarkedGap(output, run.version, used) && "a gap has no marker",
           signal,
           onCall: (call) => logCall(run, "draft", call),
         });
@@ -58,21 +57,14 @@ export const startRegeneration = (
     instruction,
     async prepare(tx, version) {
       const rows = await tx.select().from(sections).where(eq(sections.versionId, version.id));
-      const current = rows.find((row) => row.kind === kind);
-      if (!current) throw new ConflictError("Generate a draft first.", "no_draft");
+      if (!rows.some((row) => row.kind === kind)) throw new ConflictError("Generate a draft first.", "no_draft");
       const name = toDraftSection(kind);
       const text = Object.fromEntries(rows.map((row) => [toDraftSection(row.kind), row.content]));
-      // The salesperson may have supplied the missing answer in the text or the instruction.
-      const mayFillGap = instruction !== null || !hasMarker(current.content);
       return async (run, materials, signal) => {
         const used = materials.filter(isUsed);
         const output = await askClaude(claude, {
           ...regenerationPrompt(run.version, used, { section: name, currentText: text, instruction }),
           schema: regenerationSchema,
-          check: (output) =>
-            !mayFillGap && findUnmarkedGap({ [name]: output.text }, run.version, used)
-              ? "a gap has no marker"
-              : undefined,
           signal,
           onCall: (call) => logCall(run, "regeneration", call),
         });
@@ -137,7 +129,7 @@ async function saveCandidate(run: Run, kind: SectionKind, output: Regenerated, m
       .update(sections)
       .set({
         candidateContent: output.text,
-        candidateWarnings: [...conflicts, ...check(toDraftSection(kind), output.text)],
+        candidateWarnings: [...conflicts, ...check(toDraftSection(kind), output.text), ...toWarnings(output.questions)],
         candidateInputHash: inputHash,
         revision: sql`${sections.revision} + 1`,
       })

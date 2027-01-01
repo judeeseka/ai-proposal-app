@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findUnmarkedGap, findWarnings } from "../src/services/draft-checks.js";
+import { findWarnings } from "../src/services/draft-checks.js";
 import type { Draft, PromptIntake, PromptMaterial } from "../src/services/generation-prompts.js";
 
 const intake: PromptIntake = {
@@ -20,6 +20,7 @@ const draft: Draft = {
   recommendedApproach: "We map, build and test.",
   deliverables: "- A workflow",
   conflicts: [],
+  questions: [],
 };
 const item = (extractedText: string, otherClients: string[] = []): PromptMaterial => ({
   filename: null,
@@ -77,19 +78,5 @@ describe("findWarnings", () => {
   it("flags an introduction for the wrong company", () => {
     const wrong = findWarnings({ ...draft, introduction: "We can help Globex." }, intake, []);
     expect(wrong.introduction.map((warning) => warning.code)).toEqual(["company"]);
-  });
-});
-
-describe("missing information", () => {
-  const noScope = { ...intake, projectScope: null };
-  it("needs a marker when nothing supplies the answer", () => {
-    expect(findUnmarkedGap(draft, noScope, [])).toBe("project scope");
-    expect(findUnmarkedGap({ ...draft, projectScope: "[NEEDS INPUT: project scope]" }, noScope, [])).toBeUndefined();
-    expect(findUnmarkedGap(draft, intake, [])).toBeUndefined();
-  });
-
-  it("asks for confirmation when material supplies it", () => {
-    expect(findUnmarkedGap(draft, noScope, [item("scope")])).toBeUndefined();
-    expect(findWarnings(draft, noScope, [item("scope")]).projectScope[0]?.code).toBe("from_material");
   });
 });

@@ -67,7 +67,7 @@ function writeAnswer(system: string, prompt: Prompt) {
   }
   const company = prompt.intake!.companyName;
   if (system.startsWith("You rewrite one section")) {
-    return { text: `Rewritten ${prompt.section} for ${company}. ${prompt.instruction ?? ""}`, conflicts: [] };
+    return { text: `Rewritten ${prompt.section} for ${company}. ${prompt.instruction ?? ""}`, conflicts: [], questions: [] };
   }
   return {
     introduction: `Thank you for your time. ${company} needs faster invoicing.`,
@@ -75,6 +75,7 @@ function writeAnswer(system: string, prompt: Prompt) {
     recommendedApproach: "We would start with a review.",
     deliverables: "- A new invoicing process",
     conflicts: [],
+    questions: [],
   };
 }
 
