@@ -22,6 +22,7 @@ export class EmailError extends Error {}
 type Options = {
   secret: string;
   senderAddress: string;
+  /** Keep this below SEND_MS in send-queries.ts, after which a send counts as interrupted. */
   timeoutMs?: number;
   fetch?: typeof fetch;
 };
@@ -30,7 +31,7 @@ type Options = {
 const successBody = z.object({ data: z.object({ ref: z.string() }) });
 const errorBody = z.object({ message: z.string() });
 
-export function createEnsendMailer({ secret, senderAddress, timeoutMs = 10_000, fetch: send = fetch }: Options): Mailer {
+export function createEnsendMailer({ secret, senderAddress, timeoutMs = 45_000, fetch: send = fetch }: Options): Mailer {
   return {
     async send({ senderName, to, replyTo, subject, html, idempotencyKey }) {
       let response: Response;
@@ -57,7 +58,7 @@ export function createEnsendMailer({ secret, senderAddress, timeoutMs = 10_000, 
         const timedOut = error instanceof Error && error.name === "TimeoutError";
         throw new EmailError(
           timedOut
-            ? "The email service took too long to respond. The message may still arrive."
+            ? "The email service didn't confirm this message. It may still arrive, so check before sending it again."
             : "The email service could not be reached.",
           { cause: error },
         );

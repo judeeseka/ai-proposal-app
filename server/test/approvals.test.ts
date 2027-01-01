@@ -259,7 +259,7 @@ describe("emails", () => {
     expect(addresses).not.toContain(inactive.email);
     expect(new Set(addresses).size).toBe(addresses.length);
     expect(clicks.find((res) => res.status === 200)!.body).toEqual({
-      notifications: { sent: addresses.length, failed: 0, errorRef: null },
+      notifications: { sent: addresses.length, pending: 0, failed: 0, errorRef: null },
     });
     expect(requests[0]!.senderName).toBe(author.user.name);
     expect(requests[0]!.replyTo).toBe(author.user.email);

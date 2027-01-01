@@ -53,5 +53,5 @@ it("reports network failures and timeouts", async () => {
       }),
     20,
   );
-  await expect(slow.send(message)).rejects.toThrow("too long");
+  await expect(slow.send(message)).rejects.toThrow("may still arrive");
 });

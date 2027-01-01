@@ -9,7 +9,7 @@ const statuses = {
 } as const;
 
 const inviteNotes = {
-  pending: "Email not confirmed as sent. Resend it if it doesn't arrive.",
+  pending: "Email still being confirmed. Resend it only if it doesn't arrive.",
   sent: "Email sent",
   failed: "Email failed",
 };

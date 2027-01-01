@@ -87,7 +87,13 @@ export type Approval = {
 export type Decision = "approved" | "changes_requested";
 
 /** How many people were emailed about a change. The change is saved either way. */
-export type Notifications = { sent: number; failed: number; errorRef: string | null };
+export type Notifications = {
+  sent: number;
+  /** Still being sent. Missing when the server is older than this page. */
+  pending?: number;
+  failed: number;
+  errorRef: string | null;
+};
 
 /** Sending one version to the client, and what came of it. */
 export type Delivery = {

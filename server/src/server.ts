@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { closeDb, db, verifyDbConnection } from "./db/index.js";
 import { findMissingMigrations } from "./db/migration-check.js";
+import { deliveriesSettled } from "./services/delivery-service.js";
 import { stopGenerations } from "./services/generation-runner.js";
 import { describeError } from "./utils/errors/app-error.js";
 import { logger } from "./utils/logger.js";
@@ -39,6 +40,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     // Active runs are recorded as failed while the database is still open.
     const runsStopped = stopGenerations();
-    server.close(() => void runsStopped.then(closeDb));
+    server.close(() => void Promise.all([runsStopped, deliveriesSettled()]).then(closeDb));
   });
 }

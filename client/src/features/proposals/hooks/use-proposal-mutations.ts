@@ -142,6 +142,7 @@ export function useSendProposal(id: string) {
     // The panel shows why a send failed, and keeps showing it.
     onSuccess: ({ status }) => {
       if (status === "sent") toast.success("Proposal sent.");
+      if (status === "pending") toast("The proposal is still being sent. This page will update.");
       if (status === "failed") toast.error("The proposal didn't send. You can try again.");
     },
     onError: toastError,

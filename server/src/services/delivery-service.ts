@@ -26,8 +26,38 @@ type Result = { status: "sent"; providerRef: string | null } | { status: "failed
 /** What the person who asked for the email is told. */
 export type Delivery = { status: "pending" | "sent" | "failed"; error?: string | null; errorRef?: string | null };
 
-/** Call after the delivery row is committed. A failed send is recorded and returned, not thrown. */
-export async function deliver(actor: Actor, { delivery, senderName, to, replyTo, subject, html, log, onSent }: Email): Promise<Delivery> {
+/** How long a person waits for the email service. Most messages take a second or two. */
+const WAIT_MS = 5_000;
+
+const unfinished = new Set<Promise<Delivery>>();
+
+/** Resolves when no email is being sent. Call before closing the database. */
+export const deliveriesSettled = async () => void (await Promise.allSettled(unfinished));
+
+/**
+ * Call after the delivery row is committed. A failed send is recorded and returned, not thrown.
+ * A slow one is returned as pending and finishes in the background, because slow doesn't mean failed.
+ */
+export async function deliver(actor: Actor, email: Email): Promise<Delivery> {
+  const work = sendAndRecord(actor, email);
+  unfinished.add(work);
+  const forget = () => void unfinished.delete(work);
+  work.then(forget, forget);
+
+  let timer: NodeJS.Timeout | undefined;
+  const tooSlow = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), WAIT_MS);
+  });
+  const result = await Promise.race([work, tooSlow]).finally(() => clearTimeout(timer));
+  if (result) return result;
+  // Nobody is left to tell, so the log is the only place for this.
+  work.catch((error: unknown) => {
+    logger.error({ referenceId: randomUUID(), ...email.log, error: describeError(error) }, "Email result was not saved");
+  });
+  return { status: "pending" };
+}
+
+async function sendAndRecord(actor: Actor, { delivery, senderName, to, replyTo, subject, html, log, onSent }: Email): Promise<Delivery> {
   let result: Result;
   try {
     const { providerRef } = await mailer.send({
@@ -77,7 +107,13 @@ export async function notify(actor: Actor, emails: Email[]) {
     ),
   );
   const failed = results.filter((result) => result.status === "failed");
-  return { sent: results.length - failed.length, failed: failed.length, errorRef: failed[0]?.errorRef ?? null };
+  const pending = results.filter((result) => result.status === "pending").length;
+  return {
+    sent: results.length - failed.length - pending,
+    pending,
+    failed: failed.length,
+    errorRef: failed[0]?.errorRef ?? null,
+  };
 }
 
 /**
