@@ -55,7 +55,7 @@ test("Claude isn't asked until every intake field is filled in", async ({ page }
   await expect(page.getByLabel("Salesperson name")).toHaveValue("Tolu Seller");
   await expect(page.getByLabel("Salesperson name")).not.toBeEditable();
 
-  const scope = page.getByLabel("Project scope");
+  const scope = page.getByRole("textbox", { name: "Project scope" });
   await scope.fill("");
   await page.getByLabel("Pricing").fill("");
   await page.getByRole("button", { name: "Generate draft" }).click();
