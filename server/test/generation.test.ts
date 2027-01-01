@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { claude, ClaudeError, type ClaudeReply, type ClaudeRequest } from "../src/config/claude.js";
 import { activityLogs, generationLogs, generationRuns } from "../src/db/schema.js";
 import { generationsSettled } from "../src/services/generation-runner.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -17,18 +17,6 @@ beforeEach(async () => {
   ask.mockReset();
 });
 
-const intake = {
-  clientName: "Ngozi",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  projectScope: "Invoices",
-  goalsAndObjectives: "Fewer errors",
-  recommendedServices: "A workflow",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
 const text = {
   introduction: "Thank you. We can help Acme.",
   projectScope: "Invoices.",
@@ -49,7 +37,7 @@ const label = (relevance: string, ref = "M1", otherClients: string[] = []) => ({
 });
 
 async function draft(fields: object = {}) {
-  const { id } = (await t.post("/api/proposals", { ...intake, ...fields }, owner.cookie)).body;
+  const { id } = (await t.post("/api/proposals", { ...completeIntake, ...fields }, owner.cookie)).body;
   const path = `/api/proposals/${id}`;
   return {
     id: id as string,
@@ -116,14 +104,20 @@ describe("generating a draft", () => {
     expect((await p.logs()).map((log) => log.status).sort()).toEqual(["failure", "success"]);
   });
 
-  it("needs a marker for missing information", async () => {
-    const marked = { ...text, projectScope: "[NEEDS INPUT: project scope]" };
-    ask.mockResolvedValueOnce(reply(text)).mockResolvedValueOnce(reply(marked));
-    const p = await draft({ projectScope: "" });
-    expect(contents(await p.run()).project_scope).toBe(marked.projectScope);
-    expect(JSON.parse(ask.mock.calls[0]![0].prompt).missing).toEqual([
-      { information: "project scope", section: "projectScope" },
-    ]);
+  it.each(Object.keys(completeIntake))("never calls Claude while %s is empty, even to check material", async (field) => {
+    const p = await draft({ [field]: "" });
+    await p.paste("The answer might be in here");
+    const res = await p.start();
+    expect([res.status, res.body.error]).toEqual([422, expect.stringMatching(/^Fill in the [a-z ]+ first\.$/)]);
+    await generationsSettled();
+    expect(ask).not.toHaveBeenCalled();
+    expect((await p.read()).run).toBeNull();
+  });
+
+  it("doesn't accept a marker as an answer", async () => {
+    const p = await draft({ projectScope: "[NEEDS INPUT: project scope]" });
+    expect((await p.start()).status).toBe(422);
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("keeps the old draft when a new one fails twice", async () => {

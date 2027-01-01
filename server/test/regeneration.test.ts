@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { claude, ClaudeError, type ClaudeReply } from "../src/config/claude.js";
 import { generationLogs } from "../src/db/schema.js";
 import { generationsSettled } from "../src/services/generation-runner.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -16,17 +16,6 @@ beforeEach(async () => {
   ask.mockReset();
 });
 
-const intake = {
-  clientName: "Ngozi",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  projectScope: "Invoices",
-  goalsAndObjectives: "Fewer errors",
-  recommendedServices: "A workflow",
-  estimatedPricing: "$5,000",
-};
 const text = {
   introduction: "Thank you. We can help Acme.",
   projectScope: "Invoices.",
@@ -47,7 +36,7 @@ type Proposal = { sections: Section[]; run: Record<string, unknown>; materials: 
 const find = (proposal: Proposal, kind: string) => proposal.sections.find((section) => section.kind === kind)!;
 
 async function drafted(fields: object = {}, output: object = text) {
-  const { id } = (await t.post("/api/proposals", { ...intake, ...fields }, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", { ...completeIntake, ...fields }, owner.cookie)).body as { id: string };
   const path = `/api/proposals/${id}`;
   const read = async (): Promise<Proposal> => (await t.get(path, owner.cookie)).body.proposal;
   ask.mockResolvedValueOnce(reply(output));
@@ -115,22 +104,12 @@ it("replaces a waiting candidate, and a full draft clears it", async () => {
   expect(find(await p.read(), "deliverables")).toMatchObject({ candidateContent: null, revision: 4 });
 });
 
-it("needs a marker for a gap unless the salesperson filled it", async () => {
-  const marked = { ...text, projectScope: "[NEEDS INPUT: project scope]" };
-  const p = await drafted({ projectScope: "" }, marked);
-
-  ask.mockResolvedValueOnce(rewrite("Invented")).mockResolvedValueOnce(rewrite("Invented again"));
-  expect((await p.run("project_scope")).run.status).toBe("failed");
-  expect(sent(0).missing).toEqual([{ information: "project scope", section: "projectScope" }]);
-
-  // Another section's gap doesn't matter here.
-  ask.mockResolvedValueOnce(rewrite("- A better workflow"));
-  expect((await p.run("deliverables")).run.status).toBe("succeeded");
-
-  ask.mockResolvedValueOnce(rewrite("Invoices only."));
-  const filled = find(await p.run("project_scope", { instruction: "The scope is invoices only" }), "project_scope");
-  expect(filled.candidateContent).toBe("Invoices only.");
-  expect(filled.candidateWarnings.map(({ code }) => code)).toEqual(["from_material"]);
+it("never calls Claude once an intake field has been cleared", async () => {
+  const p = await drafted();
+  await t.send("patch", `${p.path}/intake`, owner.cookie, { projectScope: "" });
+  const res = await p.start("introduction", { instruction: "Warmer" });
+  expect([res.status, res.body.error]).toEqual([422, "Fill in the project scope first."]);
+  expect(ask).not.toHaveBeenCalled();
 });
 
 it("checks new material first, and flags a conflict beside the new text", async () => {
@@ -162,7 +141,7 @@ it("needs the owner, an existing draft and a short instruction", async () => {
   expect((await p.start("introduction", { instruction: "x".repeat(1001) })).status).toBe(400);
   expect((await p.start("pricing")).status).toBe(400);
 
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body;
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body;
   expect((await t.post(`/api/proposals/${id}/sections/introduction/regenerate`, {}, owner.cookie)).status).toBe(409);
   expect(ask).not.toHaveBeenCalled();
 });

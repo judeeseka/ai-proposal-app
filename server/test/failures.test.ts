@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { activityLogs, emailDeliveries, proposalVersions, sectionKind, sections } from "../src/db/schema.js";
 import * as template from "../src/services/pdf-template.js";
 import { logger } from "../src/utils/logger.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 vi.mock("../src/services/pdf-template.js", { spy: true });
 
@@ -31,19 +31,8 @@ afterEach(async () => {
   errorLog.mockClear();
 });
 
-const intake = {
-  clientName: "Ngozi",
-  clientEmail: "ngozi@acme.example",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
-
 async function proposal(status: Status = "draft") {
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body as { id: string };
   const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   await t.db
     .insert(sections)

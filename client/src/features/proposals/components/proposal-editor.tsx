@@ -11,7 +11,7 @@ import { Form } from "@/components/ui/form";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useGenerateDraft, useSubmitProposal, useUpdateIntake } from "../hooks/use-proposal-mutations";
 import type { Proposal, SectionKind } from "../types";
-import { type IntakeForm, intakeFields, intakeFormSchema, toForm } from "../utils";
+import { findEmptyFields, type IntakeForm, intakeFormSchema, toForm } from "../utils";
 import { DraftView } from "./draft-view";
 import { GeneratePanel } from "./generate-panel";
 import { IntakeFields } from "./intake-fields";
@@ -43,13 +43,19 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
     ),
   );
 
-  /** Claude reads the saved intake, so save it first. Problems are shown on the form. */
+  /** Claude reads the saved intake, so it must be complete and saved first. Gaps are marked on the form (FR-8). */
   const prepareIntake = async () => {
     let ready = false;
     await form.handleSubmit(async (values) => {
-      const missing = intakeFields.filter(({ name, need }) => need === "generate" && !values[name]);
-      for (const { name, label } of missing) form.setError(name, { message: `${label} is needed to generate a draft.` });
-      if (missing[0]) return form.setFocus(missing[0].name);
+      const empty = findEmptyFields(values);
+      for (const { name, label } of empty) {
+        form.setError(name, { message: `NEEDS INPUT: add the ${label.toLowerCase()}.` });
+      }
+      if (empty[0]) {
+        form.setFocus(empty[0].name);
+        toast.error("Fill in the marked intake fields first. Claude writes only from what they say.");
+        return;
+      }
       try {
         if (isDirty) await saveIntake(values);
         ready = true;
@@ -69,7 +75,7 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
       <div className="grid min-w-0 gap-6">
         <Form {...form}>
           <form noValidate onSubmit={submit}>
-            <Card title="Intake">
+            <Card title="Intake" description="Every field is needed before Claude writes the draft.">
               <IntakeFields control={form.control} disabled={locked} />
               <FormError error={save.error} />
               <div className="flex flex-wrap items-center gap-3">

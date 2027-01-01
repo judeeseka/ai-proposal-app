@@ -11,7 +11,7 @@ import {
   sections,
   users,
 } from "../src/db/schema.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 type Person = Awaited<ReturnType<typeof t.signedIn>>;
 type Status = (typeof proposalVersions.$inferSelect)["status"];
@@ -27,20 +27,9 @@ beforeEach(async () => {
   owner = await t.signedIn("salesperson");
 });
 
-const intake = {
-  clientName: "Ngozi",
-  clientEmail: "ngozi@acme.example",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
-
 /** A proposal that is ready to submit, without calling Claude. */
 async function ready(by: Person = owner) {
-  const { id } = (await t.post("/api/proposals", intake, by.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, by.cookie)).body as { id: string };
   const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   const versionId = version!.id;
   await t.db
@@ -96,7 +85,7 @@ describe("submitting", () => {
     expect(await p.actions()).toContain("proposal.submitted");
   });
 
-  it.each(["clientName", "clientEmail", "companyName", "dateOfCall", "salespersonName", "clientNeedsSummary", "proposedTimeline", "estimatedPricing"])(
+  it.each(Object.keys(completeIntake))(
     "is blocked while %s is empty",
     async (field) => {
       const p = await ready();

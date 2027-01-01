@@ -12,6 +12,20 @@ export const APP_URL = "http://localhost:3000";
 export const API_KEY = process.env.API_KEY!;
 export const PASSWORD = "correct horse battery";
 
+/** Everything Claude and a submission need. */
+export const completeIntake = {
+  clientName: "Ngozi",
+  clientEmail: "ngozi@acme.example",
+  companyName: "Acme",
+  dateOfCall: "2026-12-01",
+  clientNeedsSummary: "Slow invoicing.",
+  projectScope: "Invoices",
+  goalsAndObjectives: "Fewer errors",
+  recommendedServices: "A workflow",
+  proposedTimeline: "6 weeks",
+  estimatedPricing: "$5,000",
+};
+
 export async function setup() {
   afterAll(() => closeDb());
   const warnLog = vi.spyOn(logger, "warn");

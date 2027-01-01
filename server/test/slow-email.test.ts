@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { EmailError } from "../src/config/mailer.js";
 import { activityLogs, emailDeliveries, proposalVersions, sectionKind, sections } from "../src/db/schema.js";
 import { deliveriesSettled } from "../src/services/delivery-service.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -16,17 +16,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(() => vi.useRealTimers());
 
 async function proposal(status: "draft" | "approved") {
-  const intake = {
-    clientName: "Ngozi",
-    clientEmail: "ngozi@acme.example",
-    companyName: "Acme",
-    dateOfCall: "2026-12-01",
-    salespersonName: "Sam",
-    clientNeedsSummary: "Slow invoicing.",
-    proposedTimeline: "6 weeks",
-    estimatedPricing: "$5,000",
-  };
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body as { id: string };
   const [version] = await t.db
     .update(proposalVersions)
     .set({ status })

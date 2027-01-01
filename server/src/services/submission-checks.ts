@@ -10,20 +10,29 @@ const sectionLabels: Record<SectionKind, string> = {
   deliverables: "Deliverables",
 };
 
-/** Anything here can be cleared after the draft is written, so check it again. */
+/** Claude is never asked to write around a gap, and a proposal is never submitted with one (FR-8, FR-14). */
 const required = {
   clientName: "Client name",
   clientEmail: "Client email",
   companyName: "Company name",
   dateOfCall: "Date of call",
-  salespersonName: "Salesperson name",
   clientNeedsSummary: "Client needs",
+  projectScope: "Project scope",
+  goalsAndObjectives: "Goals and objectives",
+  recommendedServices: "Services or deliverables",
   proposedTimeline: "Timeline",
   estimatedPricing: "Pricing",
 } as const;
 
 /** Looser than the check on Claude's output: a marker someone half-edited still counts. */
 const hasMarker = (text: string) => /\[\s*NEEDS INPUT/i.test(text);
+
+/** Intake fields with no answer. One can be cleared after the draft is written, so check before every use. */
+export const findEmptyFields = (version: Version) =>
+  Object.entries(required).flatMap(([key, label]) => {
+    const value = version[key as keyof typeof required];
+    return !value || hasMarker(value) ? [{ label, marked: !!value }] : [];
+  });
 
 /** What must be settled before a proposal can be submitted (FR-14). */
 export function findBlockers(version: Version, draft: Section[]) {
@@ -37,10 +46,8 @@ export function findBlockers(version: Version, draft: Section[]) {
         ...(section.candidateContent !== null ? [`${label} has new text. Keep it or keep the current text.`] : []),
       ];
     }),
-    ...Object.entries(required).flatMap(([key, label]) => {
-      const value = version[key as keyof typeof required];
-      if (!value) return [`${label} is empty in the intake.`];
-      return hasMarker(value) ? [`${label} still has a missing-information marker in the intake.`] : [];
-    }),
+    ...findEmptyFields(version).map(({ label, marked }) =>
+      marked ? `${label} still has a missing-information marker in the intake.` : `${label} is empty in the intake.`,
+    ),
   ];
 }

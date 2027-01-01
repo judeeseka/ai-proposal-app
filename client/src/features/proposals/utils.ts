@@ -2,31 +2,24 @@ import { toast } from "sonner";
 import { z } from "zod";
 import type { Intake, Material, Notifications, Section, SectionKind } from "./types";
 
-/** When a field must be filled in. It never blocks saving a draft (FR-4). */
-type Need = "generate" | "flagged" | "submit" | "address";
+type Field = { name: keyof Intake; label: string; type: "text" | "email" | "date" | "area"; max: number; hint?: string };
 
-type Field = { name: keyof Intake; label: string; type: "text" | "email" | "date" | "area"; max: number; need: Need };
+const shownAsWritten = "Shown in the proposal exactly as written.";
 
+/** All of them are needed before Claude is asked. None is needed to save a draft (FR-4). */
 export const intakeFields: Field[] = [
-  { name: "clientName", label: "Client name", type: "text", max: 200, need: "generate" },
-  { name: "clientEmail", label: "Client email", type: "email", max: 254, need: "address" },
-  { name: "companyName", label: "Company name", type: "text", max: 200, need: "generate" },
-  { name: "dateOfCall", label: "Date of call", type: "date", max: 10, need: "generate" },
-  { name: "salespersonName", label: "Salesperson name", type: "text", max: 200, need: "generate" },
-  { name: "clientNeedsSummary", label: "Client needs", type: "area", max: 5000, need: "generate" },
-  { name: "projectScope", label: "Project scope", type: "area", max: 5000, need: "flagged" },
-  { name: "goalsAndObjectives", label: "Goals and objectives", type: "area", max: 5000, need: "flagged" },
-  { name: "recommendedServices", label: "Services or deliverables", type: "area", max: 5000, need: "flagged" },
-  { name: "proposedTimeline", label: "Timeline", type: "area", max: 2000, need: "submit" },
-  { name: "estimatedPricing", label: "Pricing", type: "area", max: 2000, need: "submit" },
+  { name: "clientName", label: "Client name", type: "text", max: 200 },
+  { name: "clientEmail", label: "Client email", type: "email", max: 254, hint: "Where the proposal will be sent." },
+  { name: "companyName", label: "Company name", type: "text", max: 200 },
+  { name: "dateOfCall", label: "Date of call", type: "date", max: 10 },
+  { name: "salespersonName", label: "Salesperson name", type: "text", max: 200 },
+  { name: "clientNeedsSummary", label: "Client needs", type: "area", max: 5000 },
+  { name: "projectScope", label: "Project scope", type: "area", max: 5000 },
+  { name: "goalsAndObjectives", label: "Goals and objectives", type: "area", max: 5000 },
+  { name: "recommendedServices", label: "Services or deliverables", type: "area", max: 5000 },
+  { name: "proposedTimeline", label: "Timeline", type: "area", max: 2000, hint: shownAsWritten },
+  { name: "estimatedPricing", label: "Pricing", type: "area", max: 2000, hint: shownAsWritten },
 ];
-
-export const needHints: Record<Need, string> = {
-  generate: "Needed to generate a draft.",
-  flagged: "If this is empty, the draft marks it as missing.",
-  submit: "Shown in the proposal exactly as written. Needed before you submit it for approval.",
-  address: "Where the proposal will be sent. Needed before you submit it for approval.",
-};
 
 export const fieldLabels = Object.fromEntries(intakeFields.map(({ name, label }) => [name, label])) as Record<
   keyof Intake,
@@ -56,6 +49,10 @@ export type IntakeForm = z.infer<typeof intakeFormSchema>;
 
 export const toForm = (intake: Partial<Intake>) =>
   Object.fromEntries(intakeFields.map(({ name }) => [name, intake[name] ?? ""])) as IntakeForm;
+
+/** The same rule as the server: a marker typed into a field is not an answer. */
+export const findEmptyFields = (values: IntakeForm) =>
+  intakeFields.filter(({ name }) => !values[name] || /\[\s*NEEDS INPUT/i.test(values[name]));
 
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const MAX_ITEMS = 10;

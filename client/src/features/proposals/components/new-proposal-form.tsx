@@ -34,7 +34,7 @@ export function NewProposalForm() {
           create.mutate(values, { onSuccess: ({ id }) => router.push(`/dashboard/proposals/${id}`) }),
         )}
       >
-        <Card title="Intake" description="Save at any point. You can add supporting material next.">
+        <Card title="Intake" description="Save at any point. Every field is needed before Claude writes the draft.">
           <IntakeFields control={form.control} />
           <FormError error={create.error} />
           <Button type="submit" variant="dark" className="justify-self-start" disabled={busy}>

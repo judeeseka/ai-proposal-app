@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { activityLogs, proposalVersions, type SectionKind, sections } from "../src/db/schema.js";
-import { setup } from "./helpers.js";
+import { completeIntake, setup } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof setup>>;
 let owner: Awaited<ReturnType<typeof t.signedIn>>;
@@ -12,19 +12,9 @@ beforeEach(async () => {
   owner = await t.signedIn("salesperson");
 });
 
-const intake = {
-  clientName: "Ngozi",
-  companyName: "Acme",
-  dateOfCall: "2026-12-01",
-  salespersonName: "Sam",
-  clientNeedsSummary: "Slow invoicing.",
-  proposedTimeline: "6 weeks",
-  estimatedPricing: "$5,000",
-};
-
 /** A proposal that already has a draft, without calling Claude. */
 async function drafted(values: Partial<typeof sections.$inferInsert> = {}) {
-  const { id } = (await t.post("/api/proposals", intake, owner.cookie)).body as { id: string };
+  const { id } = (await t.post("/api/proposals", completeIntake, owner.cookie)).body as { id: string };
   const [version] = await t.db.select().from(proposalVersions).where(eq(proposalVersions.proposalId, id));
   const kinds: SectionKind[] = ["introduction", "project_scope", "recommended_approach", "deliverables"];
   await t.db

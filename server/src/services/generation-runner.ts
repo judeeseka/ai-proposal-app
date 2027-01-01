@@ -20,6 +20,7 @@ import { materialRef, relevancePrompt, relevanceSchema } from "./generation-prom
 import { INTERRUPTED } from "./generation-run-service.js";
 import { loadMaterials, needsDecision } from "./material-queries.js";
 import { lockDraft } from "./proposal-service.js";
+import { findEmptyFields } from "./submission-checks.js";
 
 /** Covers a whole run, including the relevance check and any retry. */
 const RUN_TIMEOUT_MS = 90_000;
@@ -47,14 +48,6 @@ type Task = {
   prepare: (tx: Db, version: Version) => Promise<Write>;
 };
 
-const required = {
-  clientName: "client name",
-  companyName: "company name",
-  dateOfCall: "date of call",
-  salespersonName: "salesperson name",
-  clientNeedsSummary: "client needs",
-} as const;
-
 const active = new Set<Promise<void>>();
 const shutdown = new AbortController();
 
@@ -73,9 +66,7 @@ const describeTarget = (section: SectionKind | null) => (section ? { section } :
 export async function startRun(user: SessionUser, proposalId: string, { section = null, instruction, prepare }: Task) {
   const { run, write } = await db.transaction(async (tx) => {
     const version = await lockDraft(tx, user, proposalId);
-    const missing = Object.entries(required).flatMap(([key, label]) =>
-      version[key as keyof typeof required] ? [] : [label],
-    );
+    const missing = findEmptyFields(version).map(({ label }) => label.toLowerCase());
     if (missing.length > 0) {
       throw new UnprocessableEntityError(`Fill in the ${missing.join(", ")} first.`, "intake_incomplete");
     }
