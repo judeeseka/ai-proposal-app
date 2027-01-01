@@ -96,7 +96,7 @@ function writeAnswer(system: string, prompt: Prompt) {
     recommendedApproach: "We would start with a review.",
     deliverables: "- A new invoicing process",
     conflicts: [],
-    questions: [],
+    questions: /asking/i.test(company) ? [{ section: "projectScope", question: "Is payroll out of scope?" }] : [],
   };
 }
 

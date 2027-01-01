@@ -4,7 +4,8 @@ import { DraftText } from "@/components/common/draft-text";
 import { Notice } from "@/components/common/notice";
 import { formatCalendarDay } from "@/lib/format-date";
 import type { Proposal, Section, SectionKind, Term } from "../types";
-import { fieldLabels, missingTerm, sectionLabels } from "../utils";
+import { missingTerm, sectionLabels } from "../utils";
+import { ConflictNotice } from "./conflict-notice";
 import { SectionText } from "./section-text";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -34,7 +35,7 @@ const readOnlyTerm = (term: Term, content: string | null) => <DraftText content=
 
 /** The draft in template order. Timeline and pricing come straight from the intake (FR-7). */
 export function DraftView({ proposal, renderSection = readOnly, renderTerm = readOnlyTerm }: Props) {
-  const { version, sections, conflicts, nextSteps } = proposal;
+  const { version, sections, nextSteps } = proposal;
   if (sections.length === 0) {
     return (
       <Card title="Draft">
@@ -50,19 +51,7 @@ export function DraftView({ proposal, renderSection = readOnly, renderTerm = rea
 
   return (
     <Card title="Draft">
-      {conflicts.length > 0 && (
-        <Notice>
-          <p className="font-medium">Supporting material disagrees with the intake. The draft follows the intake.</p>
-          <ul className="mt-1 grid list-disc gap-1 pl-4">
-            {conflicts.map((conflict, i) => (
-              <li key={i}>
-                {fieldLabels[conflict.field]}: “{conflict.formValue}” in the intake, “{conflict.materialValue}” in{" "}
-                {conflict.source}
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      )}
+      <ConflictNotice proposal={proposal} />
       <article className="grid gap-6">
         <header>
           <p className="text-lg font-semibold wrap-anywhere">Proposal for {version.clientName}</p>

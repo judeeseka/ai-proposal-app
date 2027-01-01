@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import { postApprover, postDecision, postResend, postSubmit } from "../controllers/approval-controller.js";
 import { postGenerate } from "../controllers/generation-controller.js";
-import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
+import { getMaterial, patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { postNote, postNoteUpload } from "../controllers/note-controller.js";
 import { getPdf, getProposalById, getProposals, patchIntake, patchTerm, postProposal, postVersion } from "../controllers/proposal-controller.js";
 import { patchSection, postCheck, postChoice, postConflictCheck, postRegenerate } from "../controllers/section-controller.js";
@@ -58,6 +58,7 @@ proposalRoutes.post("/:id/notifications/resend", validate(idSchema), postResend)
 proposalRoutes.post("/:id/send", validate(sendProposalSchema), postSend);
 proposalRoutes.post("/:id/link/revoke", validate(idSchema), postRevokeLink);
 proposalRoutes.post("/:id/materials", validate(pasteMaterialSchema), postMaterial);
+proposalRoutes.get("/:id/materials/:materialId", validate(materialSchema), getMaterial);
 proposalRoutes.patch("/:id/materials/:materialId", validate(decideMaterialSchema), patchMaterial);
 proposalRoutes.delete("/:id/materials/:materialId", validate(materialSchema), removeMaterial);
 proposalRoutes.post("/:id/generate", limitGeneration, validate(generateSchema), postGenerate);

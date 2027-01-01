@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Decision, NoteIntake, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult, Term } from "../types";
+import type { Conflict, Decision, NoteIntake, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult, Term } from "../types";
 import type { IntakeForm } from "../utils";
 
 export const listProposals = async (cursor?: string, status?: ProposalStatus) =>
@@ -38,6 +38,10 @@ export const readNote = async (note: string | File) =>
     : await postFile<{ intake: NoteIntake }>("/proposals/notes/upload", note)
   ).data.intake;
 
+/** All of it. The proposal itself carries only a preview. */
+export const getMaterialText = async (id: string, materialId: string) =>
+  (await apiClient.get<{ text: string }>(`/proposals/${id}/materials/${materialId}`)).data.text;
+
 export const decideMaterial = async (id: string, materialId: string, kept: boolean) => {
   await apiClient.patch(`/proposals/${id}/materials/${materialId}`, { kept });
 };
@@ -65,6 +69,15 @@ export const regenerateSection = async (id: string, kind: SectionKind, instructi
 
 export const chooseText = async (id: string, kind: SectionKind, choice: "keep" | "discard", revision: number) => {
   await apiClient.post(`/proposals/${id}/sections/${kind}/candidate`, { choice, revision });
+};
+
+/** Settles one warning by its text, or with null confirms text written before the inputs changed. */
+export const checkWarning = async (id: string, kind: SectionKind, warning: string | null, revision: number) => {
+  await apiClient.post(`/proposals/${id}/sections/${kind}/check`, { warning, revision });
+};
+
+export const checkConflict = async (id: string, { field, formValue, materialValue, source }: Conflict) => {
+  await apiClient.post(`/proposals/${id}/conflicts/check`, { field, formValue, materialValue, source });
 };
 
 /** Without an approver, the server picks the only one there is. */

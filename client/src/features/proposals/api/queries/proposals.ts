@@ -1,8 +1,18 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ProposalStatus } from "../../types";
-import { getProposal, listProposals } from "../client";
+import { getMaterialText, getProposal, listProposals } from "../client";
 
 const POLL_MS = 2000;
+
+/** Kept apart from the proposal, because this text never changes and can be long. */
+export const materialQueries = {
+  text: (proposalId: string, materialId: string) =>
+    queryOptions({
+      queryKey: ["material-text", proposalId, materialId],
+      queryFn: () => getMaterialText(proposalId, materialId),
+      staleTime: Infinity,
+    }),
+};
 
 export const proposalQueries = {
   all: () => ["proposals"] as const,

@@ -7,7 +7,6 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Notice } from "@/components/common/notice";
 import { Button } from "@/components/ui/button";
 import type { Proposal } from "../types";
-import { findConcerns } from "../utils";
 import { ApproverSelect } from "./approver-select";
 
 type Props = {
@@ -25,7 +24,6 @@ export function SubmitPanel({ proposal, disabled, unsaved, submitting, onSubmit 
   const [picked, setPicked] = useState(approvals[0]?.askedId ?? "");
   const chosen = approvers.find(({ id }) => id === picked) ?? (approvers.length === 1 ? approvers[0] : undefined);
   if (sections.length === 0) return null;
-  const concerns = findConcerns(sections);
 
   return (
     <Card title="Submit for approval" description="Someone who didn't write this proposal checks it before it can be sent.">
@@ -59,19 +57,7 @@ export function SubmitPanel({ proposal, disabled, unsaved, submitting, onSubmit 
           </Button>
         }
         details={
-          <>
-            {approvers.length > 0 && <ApproverSelect approvers={approvers} value={chosen?.id ?? ""} onChange={setPicked} />}
-            {concerns.length > 0 && (
-              <Notice>
-                <p className="font-medium">Check these first. The approver sees them too.</p>
-                <ul className="mt-1 grid list-disc gap-1 pl-4">
-                  {concerns.map((concern) => (
-                    <li key={concern}>{concern}</li>
-                  ))}
-                </ul>
-              </Notice>
-            )}
-          </>
+          approvers.length > 0 && <ApproverSelect approvers={approvers} value={chosen?.id ?? ""} onChange={setPicked} />
         }
       >
         {chosen && "Only the approver you choose is emailed. "}

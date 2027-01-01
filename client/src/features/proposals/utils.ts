@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { z } from "zod";
 import { getToday } from "@/lib/format-date";
-import type { Intake, Material, NoteIntake, Notifications, Section, SectionKind, Term } from "./types";
+import type { Intake, Material, NoteIntake, Notifications, SectionKind, Term } from "./types";
 
 /** What the salesperson fills in. Their own name comes from their account. */
 export type IntakeField = Exclude<keyof Intake, "salespersonName">;
@@ -89,7 +89,6 @@ export const sectionLabels: Record<SectionKind, string> = {
   recommended_approach: "Recommended approach",
   deliverables: "Deliverables",
 };
-const sectionOrder = Object.keys(sectionLabels) as SectionKind[];
 
 export const termLabels: Record<Term, string> = { timeline: "Timeline", pricing: "Pricing" };
 export const termFields = { timeline: "proposedTimeline", pricing: "estimatedPricing" } as const;
@@ -115,17 +114,6 @@ export const instructionFormSchema = z.object({
 export const decisionFormSchema = z.object({
   comment: z.string().trim().max(2000, "A comment can have up to 2,000 characters."),
 });
-
-/** Things worth a second look that don't stop a submission. */
-export const findConcerns = (sections: Section[]) =>
-  sectionOrder.flatMap((kind) =>
-    sections
-      .filter((section) => section.kind === kind)
-      .flatMap(({ warnings, outdated }) => [
-        ...warnings.map(({ message }) => `${sectionLabels[kind]}: ${message}`),
-        ...(outdated ? [`${sectionLabels[kind]}: the intake or material changed after this was written.`] : []),
-      ]),
-  );
 
 /** The change is saved even when an email fails, so this says both. */
 export function reportNotifications(done: string, { pending, failed, errorRef }: Notifications) {

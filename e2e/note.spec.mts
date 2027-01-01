@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectNoSidewaysScroll, generate, signIn } from "./steps.mts";
 
 const note = (company: string) => `Client: Ngozi Obi
@@ -10,13 +10,21 @@ Scope: Invoicing for one office.
 Goals: Faster payment.
 Services: Process design.
 Timeline: 6 weeks`;
-const file = (text: string) => ({ name: "call.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+
+/** Goes through the button, as a person does. The hidden input exists before the page can react to it. */
+async function uploadNote(page: Page, text: string) {
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 1000 });
+    await page.getByRole("button", { name: "Choose file" }).click();
+    await (await chooser).setFiles({ name: "call.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  }).toPass();
+}
 
 test("a call note fills the intake, and the proposal carries on as usual @mobile", async ({ page }, { project }) => {
   const company = `Noted ${project.name}`;
   await signIn(page, "uche");
   await page.goto("/dashboard/proposals/new");
-  await page.getByLabel("Upload a file").setInputFiles(file(note(company)));
+  await uploadNote(page, note(company));
   await expect(page.getByLabel("Company name")).toHaveValue(company);
   await expect(page.getByLabel("Date of call")).toHaveValue("2026-12-01");
   await expect(page.getByLabel("Timeline")).toHaveValue("6 weeks");

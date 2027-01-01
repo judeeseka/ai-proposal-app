@@ -6,6 +6,8 @@ import { Notice } from "@/components/common/notice";
 import { Button } from "@/components/ui/button";
 import type { Proposal, Section } from "../types";
 import { needsDecision, sectionLabels } from "../utils";
+import { useCheckWarning } from "../hooks/use-proposal-mutations";
+import { CheckButton } from "./check-button";
 import { RegenerateForm } from "./regenerate-form";
 import { SectionForm } from "./section-form";
 import { SectionText } from "./section-text";
@@ -29,6 +31,10 @@ export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate, 
   const label = sectionLabels[kind];
   const ownRun = run?.section === kind ? run : null;
   const running = ownRun?.status === "running";
+  const check = useCheckWarning(id, kind);
+  const settle = (warning: string | null) => check.mutate({ warning, revision: section.revision });
+  const cantCheck = disabled || check.isPending;
+  const choosing = section.candidateContent !== null;
   const undecided = materials.some(needsDecision);
   const close = () => {
     setMode("read");
@@ -45,11 +51,17 @@ export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate, 
     <div className="@container grid min-w-0 gap-3">
       {outdated && (
         <Notice>
-          The intake or material changed after this was written. Regenerate it, or edit and save it to confirm it.
+          The intake or material changed after this was written. Regenerate or edit it, or mark it as checked if it is
+          still right.
+          {!choosing && (
+            <div>
+              <CheckButton about={`${label} is still right`} disabled={cantCheck} onCheck={() => settle(null)} />
+            </div>
+          )}
         </Notice>
       )}
-      {section.candidateContent === null ? (
-        <SectionText content={content} warnings={warnings} />
+      {!choosing ? (
+        <SectionText content={content} warnings={warnings} disabled={cantCheck} onCheck={settle} />
       ) : (
         <TextChoice proposalId={id} section={section} disabled={disabled} />
       )}
@@ -80,7 +92,7 @@ export function SectionPanel({ proposal, section, disabled, onBeforeRegenerate, 
         />
       ) : (
         <div className="flex flex-wrap gap-2">
-          {section.candidateContent === null && (
+          {!choosing && (
             <Button variant="secondary" disabled={disabled} aria-label={`Edit ${label}`} onClick={edit}>
               <Pencil aria-hidden />
               Edit

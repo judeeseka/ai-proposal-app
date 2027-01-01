@@ -53,7 +53,8 @@ export type SectionKind = "introduction" | "project_scope" | "recommended_approa
 /** Parts of the proposal that come straight from the intake. */
 export type Term = "timeline" | "pricing";
 
-type Warning = { code: string; message: string };
+/** Checked means the salesperson has settled it. */
+type Warning = { code: string; message: string; checked?: boolean };
 
 export type Section = {
   kind: SectionKind;
@@ -78,7 +79,13 @@ export type Run = {
   errorRef: string | null;
 };
 
-export type Conflict = { field: Exclude<keyof Intake, "salespersonName">; formValue: string; materialValue: string; source: string };
+export type Conflict = {
+  field: Exclude<keyof Intake, "salespersonName">;
+  formValue: string;
+  materialValue: string;
+  source: string;
+  checked?: boolean;
+};
 
 /** One submission and its answer, which is null while it waits. */
 export type Approval = {

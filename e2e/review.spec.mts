@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createProposal, generate, openAs, signIn, submit } from "./steps.mts";
+import { createProposal, expectNoSidewaysScroll, generate, openAs, signIn, submit } from "./steps.mts";
 
 test("a returned proposal is revised and submitted again", async ({ page, browser }) => {
   await signIn(page, "tolu");
@@ -49,6 +49,80 @@ test("regenerating changes one section, and only when the new text is chosen", a
   }
 });
 
+test("the salesperson settles each warning, and the approver gets the background instead", async ({ page, browser }) => {
+  await signIn(page, "tolu");
+  const url = await createProposal(page, "Asking Ltd", "client@asking.example");
+  const ending = "The last line of the brief.";
+  await page.getByLabel("Paste text").fill(`The brief starts here. ${"They pay late. ".repeat(40)}${ending}`);
+  await page.getByRole("button", { name: "Add text" }).click();
+  await expect(page.getByText("Text added.")).toBeVisible();
+  await generate(page);
+
+  const question = "Worth clarifying: Is payroll out of scope?";
+  const submitButton = page.getByRole("button", { name: "Submit for approval" });
+  await expect(page.getByText("Project scope has 1 warning to settle.")).toBeVisible();
+  await expect(submitButton).toBeDisabled();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expectNoSidewaysScroll(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: `Mark as checked: ${question}` }).click();
+  await expect(page.getByText(question)).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Goals and objectives" }).fill("Faster payment and fewer calls.");
+  await page.getByRole("button", { name: "Save intake" }).click();
+  for (const section of ["Introduction", "Project scope", "Recommended approach", "Deliverables"]) {
+    await expect(submitButton).toBeDisabled();
+    const confirm = page.getByRole("button", { name: `Mark as checked: ${section} is still right` });
+    await confirm.click();
+    await expect(confirm).toHaveCount(0);
+  }
+  await submit(page);
+
+  const approver = await openAs(browser, "approver", { viewport: { width: 360, height: 740 } });
+  await approver.goto(url);
+  await expect(approver.getByText("The project covers invoicing.")).toBeVisible();
+  await expect(approver.getByText(/Worth clarifying|Mark as checked|changed after this was written/)).toHaveCount(0);
+  const toggle = approver.getByRole("button", { name: "Full text of Pasted text" });
+  await expect(approver.getByText(ending)).toHaveCount(0);
+  await toggle.click();
+  await expect(approver.getByText(ending)).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expectNoSidewaysScroll(approver);
+  await toggle.click();
+  await expect(approver.getByText(ending)).toHaveCount(0);
+});
+
+test("pricing edited in the draft is the same value as in the intake", async ({ page }) => {
+  await signIn(page, "tolu");
+  await createProposal(page, "Terms Ltd", "client@terms.example");
+  await generate(page);
+  const intake = page.getByLabel("Pricing", { exact: true });
+  const edit = page.getByRole("button", { name: "Edit Pricing" });
+  await expect(page.getByRole("button", { name: "Edit Timeline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Regenerate (Pricing|Timeline)/ })).toHaveCount(0);
+
+  await edit.click();
+  await page.getByRole("textbox", { name: "Edit pricing" }).fill("$7,500, in two parts");
+  await expect(page.getByRole("button", { name: "Submit for approval" })).toBeDisabled();
+  await page.getByRole("button", { name: "Save section" }).click();
+  await expect(page.getByRole("textbox", { name: "Edit pricing" })).toHaveCount(0);
+  await expect(intake).toHaveValue("$7,500, in two parts");
+
+  // Saving something else on the form must not bring the old price back.
+  await page.getByLabel("Client name").fill("Ngozi Bello");
+  await page.getByRole("button", { name: "Save intake" }).click();
+  await expect(page.getByText("Intake saved.")).toBeVisible();
+  await page.reload();
+  await expect(intake).toHaveValue("$7,500, in two parts");
+  await expect(page.getByRole("article").getByText("$7,500, in two parts")).toBeVisible();
+
+  await intake.fill("$8,000");
+  await expect(edit).toBeDisabled();
+  await page.getByRole("button", { name: "Save intake" }).click();
+  await expect(page.getByRole("article").getByText("$8,000")).toBeVisible();
+  await expect(edit).toBeEnabled();
+});
+
 test("Claude isn't asked until every intake field is filled in", async ({ page }) => {
   await signIn(page, "tolu");
   await createProposal(page, "Gaps Ltd", "client@gaps.example");
@@ -57,7 +131,7 @@ test("Claude isn't asked until every intake field is filled in", async ({ page }
 
   const scope = page.getByRole("textbox", { name: "Project scope" });
   await scope.fill("");
-  await page.getByLabel("Pricing").fill("");
+  await page.getByLabel("Pricing", { exact: true }).fill("");
   await page.getByRole("button", { name: "Generate draft" }).click();
   await expect(page.getByText("NEEDS INPUT: add the project scope.")).toBeVisible();
   await expect(page.getByText("NEEDS INPUT: add the pricing.")).toBeVisible();
@@ -66,7 +140,7 @@ test("Claude isn't asked until every intake field is filled in", async ({ page }
 
   await scope.fill("Stock control for one shop.");
   await expect(page.getByText("NEEDS INPUT: add the project scope.")).toHaveCount(0);
-  await page.getByLabel("Pricing").fill("$5,000");
+  await page.getByLabel("Pricing", { exact: true }).fill("$5,000");
   await generate(page);
 
   // Cleared after the draft was written, so regenerating stops too.

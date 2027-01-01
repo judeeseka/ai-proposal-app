@@ -22,6 +22,7 @@ const actions: Record<string, string> = {
   "proposal.generation_started": "Started generating the draft",
   "proposal.generation": "Generated the draft",
   "proposal.section_edited": "Edited a section",
+  "proposal.warning_checked": "Marked a warning as checked",
   "proposal.candidate_kept": "Kept the new text",
   "proposal.candidate_discarded": "Kept the current text",
   "proposal.submitted": "Submitted for approval",

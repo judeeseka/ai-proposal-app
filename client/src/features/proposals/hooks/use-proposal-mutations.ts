@@ -6,6 +6,8 @@ import { downloadPdf } from "@/lib/download-pdf";
 import { toastError } from "@/lib/toast-error";
 import {
   askApprover,
+  checkConflict,
+  checkWarning,
   chooseText,
   createProposal,
   createVersion,
@@ -27,7 +29,7 @@ import {
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { Approver, Decision, Proposal, SectionKind, Term } from "../types";
+import type { Approver, Conflict, Decision, Proposal, SectionKind, Term } from "../types";
 import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -126,6 +128,23 @@ export function useChooseText(id: string, kind: SectionKind) {
   return useMutation({
     mutationFn: ({ choice, revision }: { choice: "keep" | "discard"; revision: number }) =>
       chooseText(id, kind, choice, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useCheckWarning(id: string, kind: SectionKind) {
+  return useMutation({
+    mutationFn: ({ warning, revision }: { warning: string | null; revision: number }) =>
+      checkWarning(id, kind, warning, revision),
+    onError: toastError,
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useCheckConflict(id: string) {
+  return useMutation({
+    mutationFn: (conflict: Conflict) => checkConflict(id, conflict),
     onError: toastError,
     onSettled: useRefreshProposals(),
   });
