@@ -7,6 +7,7 @@ import {
   getProposal,
   listProposals,
   updateIntake,
+  updateTerm,
 } from "../services/proposal-service.js";
 import { createVersion } from "../services/version-service.js";
 import { sendPdf } from "../utils/send-pdf.js";
@@ -16,6 +17,7 @@ import type {
   IdRequest,
   ListProposalsRequest,
   UpdateIntakeRequest,
+  UpdateTermRequest,
 } from "../utils/validators.js";
 
 export const getProposals = async (
@@ -61,5 +63,11 @@ export const patchIntake = async (
 ) => {
   const { params, body } = res.locals.validated;
   await updateIntake(currentUser(req), params.id, body);
+  res.status(204).end();
+};
+
+export const patchTerm = async (req: Request, res: Validated<UpdateTermRequest>) => {
+  const { params, body } = res.locals.validated;
+  await updateTerm(currentUser(req), params, body);
   res.status(204).end();
 };

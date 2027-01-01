@@ -23,10 +23,11 @@ import {
   submitProposal,
   updateIntake,
   updateSection,
+  updateTerm,
   uploadMaterial,
 } from "../api/client";
 import { proposalQueries } from "../api/queries/proposals";
-import type { Approver, Decision, Proposal, SectionKind } from "../types";
+import type { Approver, Decision, Proposal, SectionKind, Term } from "../types";
 import { type IntakeForm, reportNotifications } from "../utils";
 
 /** Refreshes after success and failure: a refusal often means the page was out of date. */
@@ -102,6 +103,14 @@ export function useUpdateSection(id: string, kind: SectionKind) {
     mutationFn: ({ content, revision }: { content: string; revision: number }) =>
       updateSection(id, kind, content, revision),
     onSuccess: () => toast.success("Section saved."),
+    onSettled: useRefreshProposals(),
+  });
+}
+
+export function useUpdateTerm(id: string, term: Term) {
+  return useMutation({
+    mutationFn: (body: { content: string; previous: string | null }) => updateTerm(id, term, body),
+    onSuccess: () => toast.success("Section saved. The intake has the same text."),
     onSettled: useRefreshProposals(),
   });
 }

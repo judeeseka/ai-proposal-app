@@ -10,25 +10,26 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useGenerateDraft, useSubmitProposal, useUpdateIntake } from "../hooks/use-proposal-mutations";
-import type { Proposal, SectionKind } from "../types";
-import { findEmptyFields, type IntakeForm, intakeFormSchema, toForm } from "../utils";
+import type { Proposal, SectionKind, Term } from "../types";
+import { findEmptyFields, type IntakeForm, intakeFormSchema, termFields, toForm } from "../utils";
 import { DraftView } from "./draft-view";
 import { GeneratePanel } from "./generate-panel";
 import { IntakeFields } from "./intake-fields";
 import { MaterialList } from "./material-list";
 import { SectionPanel } from "./section-panel";
 import { SubmitPanel } from "./submit-panel";
+import { TermPanel } from "./term-panel";
 
 export function ProposalEditor({ proposal }: { proposal: Proposal }) {
   const save = useUpdateIntake(proposal.id);
   const generate = useGenerateDraft(proposal.id);
   const submitForApproval = useSubmitProposal(proposal.id);
-  const [editing, setEditing] = useState<SectionKind[]>([]);
+  const [editing, setEditing] = useState<(SectionKind | Term)[]>([]);
   const form = useForm<IntakeForm>({
     resolver: zodResolver(intakeFormSchema),
     defaultValues: toForm(proposal.version),
   });
-  const { isDirty } = form.formState;
+  const { isDirty, dirtyFields } = form.formState;
   useLeaveWarning(isDirty);
   const locked = proposal.run?.status === "running" || generate.isPending || submitForApproval.isPending;
 
@@ -65,6 +66,9 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
     })();
     return ready;
   };
+
+  const markEditing = (part: SectionKind | Term) => (open: boolean) =>
+    setEditing((parts) => [...parts.filter((item) => item !== part), ...(open ? [part] : [])]);
 
   const start = async (replace: boolean) => {
     if (await prepareIntake()) generate.mutate(replace);
@@ -112,9 +116,19 @@ export function ProposalEditor({ proposal }: { proposal: Proposal }) {
               section={section}
               disabled={locked || save.isPending}
               onBeforeRegenerate={prepareIntake}
-              onEditing={(open) =>
-                setEditing((kinds) => [...kinds.filter((kind) => kind !== section.kind), ...(open ? [section.kind] : [])])
-              }
+              onEditing={markEditing(section.kind)}
+            />
+          )}
+          renderTerm={(term, content) => (
+            <TermPanel
+              proposalId={proposal.id}
+              term={term}
+              content={content}
+              disabled={locked || save.isPending}
+              unsavedIntake={!!dirtyFields[termFields[term]]}
+              onEditing={markEditing(term)}
+              // The form keeps its own copy, which would otherwise bring the old text back.
+              onSaved={(text) => form.resetField(termFields[term], { defaultValue: text })}
             />
           )}
         />

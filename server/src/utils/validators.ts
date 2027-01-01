@@ -224,6 +224,24 @@ export const updateSectionSchema = noInputSchema.extend({
   params: sectionParams,
   body: z.object({ content: plainText("A section", 6000).min(1, "A section can't be empty."), revision }).strict(),
 });
+
+/** Parts of the proposal that come straight from the intake, so they can be edited but not regenerated (FR-7). */
+export const termFields = { timeline: "proposedTimeline", pricing: "estimatedPricing" } as const;
+
+export const updateTermSchema = noInputSchema.extend({
+  params: z
+    .object({ id: z.uuid("That address isn't valid."), term: z.enum(["timeline", "pricing"], "That address isn't valid.") })
+    .strict(),
+  body: z
+    .object({
+      content: plainText("This section", 2000).min(1, "A section can't be empty."),
+      /** The text the person started from. */
+      previous: z.string("Reload the page and try again.").nullable(),
+    })
+    .strict(),
+});
+export type UpdateTermRequest = z.infer<typeof updateTermSchema>;
+
 export const regenerateSectionSchema = noInputSchema.extend({
   params: sectionParams,
   body: z
@@ -234,6 +252,21 @@ export const regenerateSectionSchema = noInputSchema.extend({
     })
     .strict(),
 });
+
+/** Names the warning by its text. Null confirms text that was written before the inputs changed. */
+export const checkWarningSchema = noInputSchema.extend({
+  params: sectionParams,
+  body: z.object({ warning: z.string("Choose a warning.").min(1).max(5000).nullable(), revision }).strict(),
+});
+export type CheckWarningRequest = z.infer<typeof checkWarningSchema>;
+
+const conflictText = z.string("Choose a warning.").max(5000);
+export const checkConflictSchema = idSchema.extend({
+  body: z
+    .object({ field: conflictText, formValue: conflictText, materialValue: conflictText, source: conflictText })
+    .strict(),
+});
+export type CheckConflictRequest = z.infer<typeof checkConflictSchema>;
 
 /** Ends the comparison between a section's current and regenerated text. */
 export const chooseTextSchema = noInputSchema.extend({

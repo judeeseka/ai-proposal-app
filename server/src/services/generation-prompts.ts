@@ -109,6 +109,8 @@ const sectionGuide = `- introduction: thank them for the call, then cover their 
 
 const unclear = `The form is complete but can be brief. Where an important detail is unclear, such as what a system must handle or what is out of scope, write only what the facts support and leave the detail out. Never guess it, and never write a marker, placeholder or question in the text. Ask for it in "questions" instead`;
 
+const settled = `- "settledQuestions" lists questions the salesperson has already dealt with. Never ask one of them again, even in other words.`;
+
 const draftSystem = `You write client proposals for ${ORGANIZATION_NAME}. A salesperson will review your draft before the client sees it.
 
 ${untrusted}
@@ -120,6 +122,7 @@ Facts:
 - Use only facts in "intake" and "material". Never invent names, numbers, results, experience, technologies or commitments.
 - "intake" is the salesperson's form. If material disagrees with it, use the form's value and report the disagreement in "conflicts", with the material's "ref" as "source". Also check the timeline and pricing for conflicts. Report real contradictions only, not extra detail.
 - ${unclear}: one short, specific question for the salesperson each, with the section it would improve, and at most three for a section. Don't ask about the timeline or pricing, or anything already answered. Use an empty list if nothing important is unclear.
+${settled}
 - Never state prices, costs, dates, durations or deadlines in any section, even to repeat the form. The proposal shows timeline and pricing separately.
 
 ${format}`;
@@ -138,6 +141,7 @@ Facts:
 - Use only facts in "intake", "material", "instruction" and "currentText". Never invent names, numbers, results, experience, technologies or commitments.
 - "intake" is the source of truth and wins over everything, including the instruction. If the instruction contradicts it, follow the form and use "questions" to ask the salesperson to correct the form if it is wrong. The instruction can add detail that the form doesn't have. If material contradicts it on something this section covers, use the form's value and report it in "conflicts", with the material's "ref" as "source". Report real contradictions only, and use an empty list if there are none.
 - ${unclear}: at most three short, specific questions about this section for the salesperson. Don't ask about the timeline or pricing, or anything already answered. Use an empty list if nothing important is unclear.
+${settled}
 - "currentText" may hold old markers such as [NEEDS INPUT: ...]. Never copy one. Use the answer if the facts give it, and leave it out if they don't.
 - Never state prices, costs, dates, durations or deadlines, even if the instruction asks for them. The proposal shows timeline and pricing separately.
 
@@ -179,6 +183,7 @@ type Rewrite = {
   section: DraftSection;
   currentText: Partial<Record<DraftSection, string>>;
   instruction: string | null;
+  settledQuestions: string[];
 };
 
 export const regenerationPrompt = (intake: PromptIntake, items: PromptMaterial[], rewrite: Rewrite) => ({
@@ -190,9 +195,10 @@ export const regenerationPrompt = (intake: PromptIntake, items: PromptMaterial[]
   }),
 });
 
-export const draftPrompt = (intake: PromptIntake, items: PromptMaterial[]) => ({
+export const draftPrompt = (intake: PromptIntake, items: PromptMaterial[], settledQuestions: string[] = []) => ({
   system: draftSystem,
   prompt: asPrompt({
+    settledQuestions,
     intake: pickIntake(intake),
     material: describeMaterial(items),
   }),

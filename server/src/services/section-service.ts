@@ -2,10 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
 import { type SectionKind, sections } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../utils/errors/http-error.js";
-import type { ChooseTextRequest, UpdateSectionRequest } from "../utils/validators.js";
+import type { CheckWarningRequest, ChooseTextRequest, UpdateSectionRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
 import type { SessionUser } from "./auth-service.js";
-import { createSectionCheck } from "./draft-checks.js";
+import { carryChecked, createSectionCheck } from "./draft-checks.js";
 import { toDraftSection } from "./generation-prompts.js";
 import { hashInputs } from "./generation-run-service.js";
 import { isUsed, loadMaterials } from "./material-queries.js";
@@ -68,10 +68,24 @@ export const updateSection = (
     return {
       content,
       // Claude's questions were about its own text, so they go.
-      warnings: check(toDraftSection(kind), content),
+      warnings: carryChecked(check(toDraftSection(kind), content), section.warnings),
       inputHash: hashInputs(version, materials),
       edited: section.edited || content !== section.content,
     };
+  });
+
+/** Settles one warning, or confirms text written before the intake or material changed (FR-14). */
+export const checkWarning = (
+  user: SessionUser,
+  { id, kind }: CheckWarningRequest["params"],
+  { warning, revision }: CheckWarningRequest["body"],
+) =>
+  changeSection(user, id, { kind, revision }, "proposal.warning_checked", async (tx, section, version) => {
+    if (warning === null) return { inputHash: hashInputs(version, await loadMaterials(tx, id)) };
+    if (!section.warnings.some(({ message }) => message === warning)) {
+      throw new ConflictError("That warning is no longer there. Reload the page.", "no_warning");
+    }
+    return { warnings: section.warnings.map((item) => (item.message === warning ? { ...item, checked: true } : item)) };
   });
 
 /** Keeps the regenerated text or the current one (FR-13). */

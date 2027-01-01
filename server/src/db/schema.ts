@@ -55,10 +55,15 @@ export const generationKind = pgEnum("generation_kind", ["draft", "regeneration"
 export type SectionKind = (typeof sectionKind.enumValues)[number];
 
 /** Something in a generated section the salesperson should check (FR-10b). */
-export type SectionWarning = { code: string; message: string };
+export type SectionWarning = {
+  code: string;
+  message: string;
+  /** The salesperson has settled it, so nobody needs to see it again (FR-14). */
+  checked?: boolean;
+};
 
 /** Material that disagrees with the intake form. The form wins (FR-9). */
-export type Conflict = { field: string; formValue: string; materialValue: string; source: string };
+export type Conflict = { field: string; formValue: string; materialValue: string; source: string; checked?: boolean };
 
 /* Accounts */
 

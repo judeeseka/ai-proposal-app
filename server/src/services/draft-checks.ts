@@ -2,9 +2,21 @@ import type { SectionWarning } from "../db/schema.js";
 import { findAmounts, findDates, findDurations, findPrices, sameDate } from "../utils/find-figures.js";
 import { type Draft, type DraftSection, draftSections, type PromptIntake, type PromptMaterial } from "./generation-prompts.js";
 
-/** Claude asks these instead of guessing. They don't stop a submission (FR-8). */
+const asked = "Worth clarifying: ";
+
+/** Claude asks these instead of guessing (FR-8). */
 export const toWarnings = (questions: string[]): SectionWarning[] =>
-  [...new Set(questions)].slice(0, 3).map((question) => ({ code: "clarify", message: `Worth clarifying: ${question}` }));
+  [...new Set(questions)].slice(0, 3).map((question) => ({ code: "clarify", message: `${asked}${question}` }));
+
+/** What Claude shouldn't ask again. */
+export const settledQuestions = (warnings: SectionWarning[]) =>
+  warnings.filter(({ code, checked }) => code === "clarify" && checked).map(({ message }) => message.slice(asked.length));
+
+/** Warnings about new text, where anything already settled stays settled if it comes back. */
+export function carryChecked(found: SectionWarning[], earlier: SectionWarning[]): SectionWarning[] {
+  const settled = earlier.filter(({ checked }) => checked);
+  return [...settled, ...found.filter(({ message }) => !settled.some((warning) => warning.message === message))];
+}
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

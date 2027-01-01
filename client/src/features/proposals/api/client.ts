@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { Decision, NoteIntake, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult } from "../types";
+import type { Decision, NoteIntake, Notifications, Proposal, ProposalPage, ProposalStatus, SectionKind, SendResult, Term } from "../types";
 import type { IntakeForm } from "../utils";
 
 export const listProposals = async (cursor?: string, status?: ProposalStatus) =>
@@ -52,6 +52,11 @@ export const generateDraft = async (id: string, replace: boolean) => {
 
 export const updateSection = async (id: string, kind: SectionKind, content: string, revision: number) => {
   await apiClient.patch(`/proposals/${id}/sections/${kind}`, { content, revision });
+};
+
+/** Names the text that was edited, so a newer one isn't overwritten. */
+export const updateTerm = async (id: string, term: Term, body: { content: string; previous: string | null }) => {
+  await apiClient.patch(`/proposals/${id}/terms/${term}`, body);
 };
 
 export const regenerateSection = async (id: string, kind: SectionKind, instruction: string) => {

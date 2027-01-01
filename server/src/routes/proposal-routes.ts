@@ -3,8 +3,8 @@ import { postApprover, postDecision, postResend, postSubmit } from "../controlle
 import { postGenerate } from "../controllers/generation-controller.js";
 import { patchMaterial, postMaterial, postUpload, removeMaterial } from "../controllers/material-controller.js";
 import { postNote, postNoteUpload } from "../controllers/note-controller.js";
-import { getPdf, getProposalById, getProposals, patchIntake, postProposal, postVersion } from "../controllers/proposal-controller.js";
-import { patchSection, postChoice, postRegenerate } from "../controllers/section-controller.js";
+import { getPdf, getProposalById, getProposals, patchIntake, patchTerm, postProposal, postVersion } from "../controllers/proposal-controller.js";
+import { patchSection, postCheck, postChoice, postConflictCheck, postRegenerate } from "../controllers/section-controller.js";
 import { postRevokeLink, postSend } from "../controllers/send-controller.js";
 import { readFile } from "../middlewares/file-middleware.js";
 import { limitGeneration, limitNotes, limitPdf, limitRegeneration } from "../middlewares/rate-limit-middleware.js";
@@ -12,6 +12,8 @@ import { requireUser } from "../middlewares/session-middleware.js";
 import { validate } from "../middlewares/validate-middleware.js";
 import {
   askApproverSchema,
+  checkConflictSchema,
+  checkWarningSchema,
   chooseTextSchema,
   createProposalSchema,
   decideApprovalSchema,
@@ -28,6 +30,7 @@ import {
   submitSchema,
   updateIntakeSchema,
   updateSectionSchema,
+  updateTermSchema,
   uploadMaterialSchema,
   uploadNoteSchema,
 } from "../utils/validators.js";
@@ -46,6 +49,7 @@ proposalRoutes.post("/notes", limitNotes, validate(pasteNoteSchema), postNote);
 proposalRoutes.get("/:id", validate(getProposalSchema), getProposalById);
 proposalRoutes.get("/:id/pdf", limitPdf, validate(getProposalSchema), getPdf);
 proposalRoutes.patch("/:id/intake", validate(updateIntakeSchema), patchIntake);
+proposalRoutes.patch("/:id/terms/:term", validate(updateTermSchema), patchTerm);
 proposalRoutes.post("/:id/versions", validate(idSchema), postVersion);
 proposalRoutes.post("/:id/submit", validate(submitSchema), postSubmit);
 proposalRoutes.post("/:id/approver", validate(askApproverSchema), postApprover);
@@ -65,3 +69,5 @@ proposalRoutes.post(
   postRegenerate,
 );
 proposalRoutes.post("/:id/sections/:kind/candidate", validate(chooseTextSchema), postChoice);
+proposalRoutes.post("/:id/sections/:kind/check", validate(checkWarningSchema), postCheck);
+proposalRoutes.post("/:id/conflicts/check", validate(checkConflictSchema), postConflictCheck);

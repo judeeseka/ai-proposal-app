@@ -156,3 +156,49 @@ it("needs the owner, an existing draft and a short instruction", async () => {
   expect((await t.post(`/api/proposals/${id}/sections/introduction/regenerate`, {}, owner.cookie)).status).toBe(409);
   expect(ask).not.toHaveBeenCalled();
 });
+
+it("keeps settled warnings settled through an edit, a rewrite and a new draft, and tells Claude", async () => {
+  const question = "Is payroll out of scope?";
+  const conflict = { field: "estimatedPricing", formValue: "$5,000", materialValue: "$8,000", source: "the budget" };
+  const output = {
+    ...text,
+    projectScope: "Invoices for $9,999.",
+    conflicts: [conflict],
+    questions: [{ section: "projectScope", question }],
+  };
+  const p = await drafted({}, output);
+  const path = `${p.path}/sections/project_scope`;
+  const scope = async () => {
+    const { warnings, candidateWarnings, revision } = find(await p.read(), "project_scope") as Section & { warnings: { message: string; checked?: boolean }[] };
+    return { warnings, candidateWarnings, revision };
+  };
+  const { warnings } = await scope();
+  expect(warnings).toHaveLength(2);
+  for (const { message } of warnings) {
+    await t.post(`${path}/check`, { warning: message, revision: (await scope()).revision }, owner.cookie);
+  }
+  const [reported] = (await p.read()).conflicts;
+  await t.post(`${p.path}/conflicts/check`, reported!, owner.cookie);
+  const settled = warnings.map((warning) => ({ ...warning, checked: true }));
+
+  await t.send("patch", path, owner.cookie, { content: "Still $9,999.", revision: (await scope()).revision });
+  expect((await scope()).warnings).toEqual(expect.arrayContaining(settled));
+
+  ask.mockResolvedValueOnce(rewrite("Now $9,999 or $1,234.", [], [question]));
+  await p.run("project_scope");
+  expect(sent(0).settledQuestions).toEqual([question]);
+  const { candidateWarnings } = await scope();
+  expect(candidateWarnings.filter((warning) => !("checked" in warning))).toEqual([
+    { code: "price", message: expect.stringContaining("$1,234") },
+  ]);
+  expect(candidateWarnings).toEqual(expect.arrayContaining(settled));
+
+  ask.mockResolvedValueOnce(reply(output));
+  await t.post(`${p.path}/generate`, { replace: true }, owner.cookie);
+  await generationsSettled();
+  expect(sent(1).settledQuestions).toEqual([question]);
+  const after = await p.read();
+  expect((await scope()).warnings).toEqual(expect.arrayContaining(settled));
+  expect((await scope()).warnings).toHaveLength(2);
+  expect(after.conflicts).toEqual([{ ...reported, checked: true }]);
+});

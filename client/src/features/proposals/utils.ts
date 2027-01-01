@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { z } from "zod";
 import { getToday } from "@/lib/format-date";
-import type { Intake, Material, NoteIntake, Notifications, Section, SectionKind } from "./types";
+import type { Intake, Material, NoteIntake, Notifications, Section, SectionKind, Term } from "./types";
 
 /** What the salesperson fills in. Their own name comes from their account. */
 export type IntakeField = Exclude<keyof Intake, "salespersonName">;
@@ -91,13 +91,22 @@ export const sectionLabels: Record<SectionKind, string> = {
 };
 const sectionOrder = Object.keys(sectionLabels) as SectionKind[];
 
-export const sectionFormSchema = z.object({
-  content: z
-    .string()
-    .trim()
-    .min(1, "A section can't be empty.")
-    .max(6000, "A section can have up to 6,000 characters."),
-});
+export const termLabels: Record<Term, string> = { timeline: "Timeline", pricing: "Pricing" };
+export const termFields = { timeline: "proposedTimeline", pricing: "estimatedPricing" } as const;
+export const missingTerm = (term: Term) => `[NEEDS INPUT: ${term}]`;
+
+export const MAX_SECTION_CHARACTERS = 6000;
+/** The same as the intake fields that hold them. */
+export const MAX_TERM_CHARACTERS = 2000;
+
+export const contentFormSchema = (max: number) =>
+  z.object({
+    content: z
+      .string()
+      .trim()
+      .min(1, "A section can't be empty.")
+      .max(max, `This section can have up to ${max.toLocaleString("en")} characters.`),
+  });
 
 export const instructionFormSchema = z.object({
   instruction: z.string().trim().max(1000, "An instruction can have up to 1,000 characters."),

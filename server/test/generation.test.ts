@@ -132,7 +132,8 @@ describe("generating a draft", () => {
         })),
       }),
     ]);
-    expect(result.blockers).toEqual([]);
+    // They block a submission until the salesperson settles them (FR-14).
+    expect(result.blockers).toEqual(warned.map(() => expect.stringContaining("to settle.")));
   });
 
   it("doesn't accept a marker as an answer", async () => {

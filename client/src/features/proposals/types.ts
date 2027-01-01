@@ -50,6 +50,9 @@ export type Material = {
 
 export type SectionKind = "introduction" | "project_scope" | "recommended_approach" | "deliverables";
 
+/** Parts of the proposal that come straight from the intake. */
+export type Term = "timeline" | "pricing";
+
 type Warning = { code: string; message: string };
 
 export type Section = {

@@ -10,6 +10,8 @@ import { approvalDecisionEmail, approvalRequestEmail } from "./approval-email.js
 import { findApprovers, findOwner, findUnsentEmails, listPendingApprovals } from "./approval-queries.js";
 import type { SessionUser } from "./auth-service.js";
 import { type Email, notify } from "./delivery-service.js";
+import { hashInputs, latestRun } from "./generation-run-service.js";
+import { listMaterials } from "./material-queries.js";
 import { canApprove } from "./proposal-policy.js";
 import { findProposal, latestVersion, lockDraft, requireEditable, touchProposal } from "./proposal-service.js";
 import { findBlockers } from "./submission-checks.js";
@@ -101,7 +103,8 @@ export async function submitProposal(user: SessionUser, proposalId: string, appr
   const emails = await db.transaction(async (tx) => {
     const version = await lockDraft(tx, user, proposalId);
     const draft = await tx.select().from(sections).where(eq(sections.versionId, version.id));
-    const [blocker] = findBlockers(version, draft);
+    const [{ draftedFrom }, materials] = await Promise.all([latestRun(tx, version.id), listMaterials(tx, proposalId)]);
+    const [blocker] = findBlockers(version, draft, draftedFrom?.conflicts ?? [], hashInputs(version, materials));
     if (blocker) throw new UnprocessableEntityError(`This isn't ready to submit. ${blocker}`, "not_ready");
     const proposal = await findProposal(tx, user, proposalId);
     const chosen = chooseApprover(await findApprovers(tx, proposal, version), approverId);

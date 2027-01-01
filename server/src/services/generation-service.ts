@@ -5,9 +5,11 @@ import { type SectionKind, sections } from "../db/schema.js";
 import { ConflictError } from "../utils/errors/http-error.js";
 import type { SessionUser } from "./auth-service.js";
 import { askClaude } from "./claude-service.js";
-import { createSectionCheck, findWarnings, toWarnings } from "./draft-checks.js";
+import { carryCheckedConflicts } from "./conflict-service.js";
+import { carryChecked, createSectionCheck, findWarnings, settledQuestions, toWarnings } from "./draft-checks.js";
 import {
   type Draft,
+  type DraftSection,
   draftPrompt,
   draftSchema,
   draftSections,
@@ -19,7 +21,7 @@ import {
   sectionKinds,
   toDraftSection,
 } from "./generation-prompts.js";
-import { hashInputs } from "./generation-run-service.js";
+import { hashInputs, latestRun } from "./generation-run-service.js";
 import { finishRun, logCall, type Material, type Run, startRun } from "./generation-runner.js";
 import { isUsed } from "./material-queries.js";
 import { touchProposal } from "./proposal-service.js";
@@ -28,14 +30,14 @@ import { noCandidate } from "./section-service.js";
 export const startGeneration = (user: SessionUser, proposalId: string, replace: boolean) =>
   startRun(user, proposalId, {
     async prepare(tx, version) {
-      const existing = await tx.$count(sections, eq(sections.versionId, version.id));
-      if (existing > 0 && !replace) {
+      const existing = await tx.select().from(sections).where(eq(sections.versionId, version.id));
+      if (existing.length > 0 && !replace) {
         throw new ConflictError("This proposal already has a draft. Confirm that you want to replace it.", "has_draft");
       }
       return async (run, materials, signal) => {
         const used = materials.filter(isUsed);
         const draft = await askClaude(claude, {
-          ...draftPrompt(run.version, used),
+          ...draftPrompt(run.version, used, existing.flatMap(({ warnings }) => settledQuestions(warnings))),
           schema: draftSchema,
           signal,
           onCall: (call) => logCall(run, "draft", call),
@@ -63,7 +65,12 @@ export const startRegeneration = (
       return async (run, materials, signal) => {
         const used = materials.filter(isUsed);
         const output = await askClaude(claude, {
-          ...regenerationPrompt(run.version, used, { section: name, currentText: text, instruction }),
+          ...regenerationPrompt(run.version, used, {
+            section: name,
+            currentText: text,
+            instruction,
+            settledQuestions: rows.flatMap(({ warnings }) => settledQuestions(warnings)),
+          }),
           schema: regenerationSchema,
           signal,
           onCall: (call) => logCall(run, "regeneration", call),
@@ -87,15 +94,23 @@ async function saveDraft(run: Run, draft: Draft, materials: Material[]) {
   const conflicts = draft.conflicts.map((conflict) => ({ ...conflict, source: nameSource(conflict.source, used) }));
   const warnings = findWarnings(draft, run.version, used);
   const inputHash = hashInputs(run.version, materials);
+  // Edits are refused during a run, so these are still what the salesperson settled.
+  const existing = await db.select().from(sections).where(eq(sections.versionId, run.version.id));
+  const { draftedFrom } = await latestRun(db, run.version.id);
+  const settled = (name: DraftSection) => existing.find(({ kind }) => kind === sectionKinds[name])?.warnings ?? [];
   const rows = draftSections.map((name) => ({
     versionId: run.version.id,
     kind: sectionKinds[name],
     inputHash,
     content: draft[name],
-    warnings: warnings[name],
+    warnings: carryChecked(warnings[name], settled(name)),
   }));
   await db.transaction(async (tx) => {
-    await finishRun(tx, run, { status: "succeeded", conflicts, inputHash });
+    await finishRun(tx, run, {
+      status: "succeeded",
+      conflicts: carryCheckedConflicts(conflicts, draftedFrom?.conflicts ?? []),
+      inputHash,
+    });
     await tx
       .insert(sections)
       .values(rows)
@@ -123,17 +138,20 @@ async function saveCandidate(run: Run, kind: SectionKind, output: Regenerated, m
     message: `${fieldLabels[field]} is “${formValue}” in the intake but “${materialValue}” in ${nameSource(source, used)}. This text follows the intake.`,
   }));
   const check = createSectionCheck(run.version, used);
+  const isSection = and(eq(sections.versionId, run.version.id), eq(sections.kind, kind));
+  const [current] = await db.select({ warnings: sections.warnings }).from(sections).where(isSection);
+  const found = [...conflicts, ...check(toDraftSection(kind), output.text), ...toWarnings(output.questions)];
   await db.transaction(async (tx) => {
     await finishRun(tx, run, { status: "succeeded", inputHash });
     await tx
       .update(sections)
       .set({
         candidateContent: output.text,
-        candidateWarnings: [...conflicts, ...check(toDraftSection(kind), output.text), ...toWarnings(output.questions)],
+        candidateWarnings: carryChecked(found, current?.warnings ?? []),
         candidateInputHash: inputHash,
         revision: sql`${sections.revision} + 1`,
       })
-      .where(and(eq(sections.versionId, run.version.id), eq(sections.kind, kind)));
+      .where(isSection);
     await touchProposal(tx, run.version.proposalId);
   });
 }
