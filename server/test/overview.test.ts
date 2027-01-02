@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { approvals, clientLinks, emailDeliveries, proposals, proposalVersions } from "../src/db/schema.js";
-import { recentWeeks } from "../src/services/overview-service.js";
+import { clientLinks, emailDeliveries, proposals, proposalVersions } from "../src/db/schema.js";
+import { periodStarts } from "../src/services/overview-service.js";
 import { setup } from "./helpers.js";
 
 type Person = Awaited<ReturnType<typeof t.signedIn>>;
@@ -18,6 +18,12 @@ beforeAll(async () => {
 
 const load = async ({ cookie }: Person) => {
   const res = await t.get("/api/overview", cookie);
+  expect(res.status).toBe(200);
+  return res.body;
+};
+
+const loadPerformance = async ({ cookie }: Person, period = "year") => {
+  const res = await t.get(`/api/overview/performance?period=${period}`, cookie);
   expect(res.status).toBe(200);
   return res.body;
 };
@@ -67,11 +73,12 @@ describe("GET /api/overview", () => {
   });
 
   it("has an answer before there is any data", async () => {
-    const { counts, actions, performance } = await load(await t.signedIn("salesperson"));
+    const person = await t.signedIn("salesperson");
+    const { counts, actions } = await load(person);
+    const performance = await loadPerformance(person, "month");
     expect(counts).toEqual({ total: 0, pendingApproval: 0, sent: 0, accepted: 0 });
     expect(actions).toEqual({ items: [], hasMore: false });
-    expect(performance).toMatchObject({ accepted: 0, answered: 0, submitSeconds: null, approvalSeconds: null });
-    expect(performance.weeks).toHaveLength(12);
+    expect(performance.bars).toHaveLength(30);
   });
 
   it("counts the latest versions: a salesperson's own, or the whole team's for an approver", async () => {
@@ -162,58 +169,63 @@ describe("needs your action", () => {
   });
 });
 
-describe("performance", () => {
-  it("starts each week on Monday in UTC", () => {
-    const days = (now: string) => recentWeeks(new Date(now)).map((week) => week.toISOString().slice(0, 10));
-    expect(days("2027-01-03T23:59:59Z").at(-1)).toBe("2026-12-28");
-    expect(days("2027-01-04T00:00:00Z").at(-1)).toBe("2027-01-04");
-    expect(days("2027-01-04T00:00:00Z")[0]).toBe("2026-10-19");
+describe("GET /api/overview/performance", () => {
+  const days = (period: "week" | "month" | "year", now: string) =>
+    periodStarts(period, new Date(now)).map((start) => start.toISOString().slice(0, 10));
+
+  it("divides each period into days or months, in UTC", () => {
+    expect(days("week", "2027-01-02T23:59:59Z")).toEqual([
+      "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02",
+    ]);
+    const month = days("month", "2027-01-02T00:00:00Z");
+    expect([month.length, month[0], month.at(-1)]).toEqual([30, "2026-12-04", "2027-01-02"]);
+    // The 31st must not skip a shorter month.
+    const year = days("year", "2027-03-31T12:00:00Z");
+    expect([year.length, year[0], year.at(-2), year.at(-1)]).toEqual([12, "2026-04-01", "2027-02-01", "2027-03-01"]);
   });
 
-  it("measures the last 12 weeks, for the right people", async () => {
+  it("needs a session and a known period", async () => {
+    expect((await t.get("/api/overview/performance")).status).toBe(401);
+    const { cookie } = await t.signedIn("salesperson");
+    expect((await t.get("/api/overview/performance?period=decade", cookie)).status).toBe(400);
+    expect((await t.get("/api/overview/performance", cookie)).body.bars).toHaveLength(30);
+  });
+
+  it.each(["week", "month", "year"] as const)("measures the %s, for the right people", async (period) => {
     const [owner, colleague, approver] = [
       await t.signedIn("salesperson"),
       await t.signedIn("salesperson"),
       await t.signedIn("approver"),
     ];
-    const before = (await load(approver)).performance;
-    const weeks = recentWeeks();
-    const at = (week: number, ms = 0) => new Date(weeks[week]!.getTime() + ms);
-    const decided = (versionId: string, submittedAt: Date, minutes: number) => ({
-      versionId,
-      submittedBy: owner.user.id,
-      submittedAt,
-      decidedBy: approver.user.id,
-      decidedAt: new Date(submittedAt.getTime() + minutes * MINUTE),
-    });
-
-    // Created on the first moment of a week, returned once, then accepted in the next week.
+    const before = await loadPerformance(approver, period);
+    const starts = periodStarts(period);
+    const at = (index: number, ms = 0) => new Date(starts[index]!.getTime() + ms);
+    // Created on the first moment of a bar, then accepted in the next one.
     const first = await addProposal(owner, ["accepted"], at(3));
-    await t.db.insert(approvals).values([
-      { ...decided(first.versionId, at(3, 10 * MINUTE), 20), decision: "changes_requested", comment: "More detail." },
-      { ...decided(first.versionId, at(3, 90 * MINUTE), 40), decision: "approved" },
-    ]);
     await addSend(first.versionId, "sent", { decision: "accepted", decidedAt: at(4) });
-    // Created on the last moment of a week.
+    // Created on the last moment of a bar.
     const second = await addProposal(owner, ["declined"], at(4, -1));
-    await t.db.insert(approvals).values({ ...decided(second.versionId, at(4, 30 * MINUTE - 1), 60), decision: "approved" });
     await addSend(second.versionId, "sent", { decision: "declined", decidedAt: at(5) });
     // Too old to count.
     const old = await addProposal(owner, ["accepted"], at(0, -2 * DAY));
-    await t.db.insert(approvals).values({ ...decided(old.versionId, at(0, -DAY), 5), decision: "approved" });
     await addSend(old.versionId, "sent", { decision: "accepted", decidedAt: at(0, -1) });
 
-    const own = (await load(owner)).performance;
-    expect(own).toMatchObject({ accepted: 1, answered: 2 });
-    // Only the first submission counts: 10 and 30 minutes.
-    expect(own.submitSeconds).toBeCloseTo(20 * 60, 0);
-    // 20, 40 and 60 minutes.
-    expect(own.approvalSeconds).toBeCloseTo(40 * 60, 0);
-    expect(own.weeks.map(({ created }: { created: number }) => created)).toEqual([0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect(own.weeks.map(({ accepted }: { accepted: number }) => accepted)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
-    expect(own.weeks[3].week).toBe(weeks[3]!.toISOString().slice(0, 10));
+    const sum = (bars: { created: number; accepted: number }[]) => [
+      bars.reduce((total, { created }) => total + created, 0),
+      bars.reduce((total, { accepted }) => total + accepted, 0),
+    ];
+    const own = await loadPerformance(owner, period);
+    expect(own.period).toBe(period);
+    expect(own.bars).toEqual(
+      starts.map((start, index) => ({
+        start: start.toISOString().slice(0, 10),
+        created: index === 3 ? 2 : 0,
+        accepted: index === 4 ? 1 : 0,
+      })),
+    );
 
-    expect((await load(colleague)).performance).toMatchObject({ answered: 0, submitSeconds: null });
-    expect((await load(approver)).performance.answered).toBe(before.answered + 2);
+    expect(sum((await loadPerformance(colleague, period)).bars)).toEqual([0, 0]);
+    const [created, accepted] = sum(before.bars);
+    expect(sum((await loadPerformance(approver, period)).bars)).toEqual([created! + 2, accepted! + 1]);
   });
 });
