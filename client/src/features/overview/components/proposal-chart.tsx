@@ -1,23 +1,35 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatShortDay } from "@/lib/format-date";
-import { cn } from "@/lib/utils";
-import type { Week } from "../types";
-import { axisTop } from "../utils";
+"use client";
 
-/** Told apart without relying on colour vision: this pair was checked, and the table has every number. */
+import { type KeyboardEvent, useState } from "react";
+import { cn } from "@/lib/utils";
+import type { Bar, Period } from "../types";
+import { axisTop, periodViews } from "../utils";
+
+/** This pair of colours was checked for colour blindness. */
 const series = [
   { key: "created", label: "Created", fill: "bg-info" },
   { key: "accepted", label: "Accepted", fill: "bg-accent" },
 ] as const;
 
-const LABEL_EVERY = 3;
+/** One stop for Tab, then the arrow keys move between bars. */
+export function ProposalChart({ bars, period }: { bars: Bar[]; period: Period }) {
+  const { name, tick, tickEvery } = periodViews[period];
+  const [current, setCurrent] = useState(bars.length - 1);
+  const top = axisTop(Math.max(...bars.flatMap(({ created, accepted }) => [created, accepted])));
+  const title = period === "year" ? "Proposals per month" : "Proposals per day";
 
-export function WeeklyChart({ weeks }: { weeks: Week[] }) {
-  const top = axisTop(Math.max(...weeks.flatMap(({ created, accepted }) => [created, accepted])));
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const next = event.currentTarget.children[current + (step ?? 0)];
+    if (!step || !(next instanceof HTMLElement)) return;
+    event.preventDefault();
+    next.focus();
+  };
+
   return (
     <div className="grid min-w-0 gap-3 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Proposals per week</h3>
+        <h3 className="text-sm font-medium">{title}</h3>
         <ul aria-hidden className="flex gap-4 text-xs text-ink-muted">
           {series.map(({ key, label, fill }) => (
             <li key={key} className="flex items-center gap-1.5">
@@ -27,12 +39,11 @@ export function WeeklyChart({ weeks }: { weeks: Week[] }) {
           ))}
         </ul>
       </div>
-      {/* The table below says the same to screen readers and keyboards. */}
-      <div aria-hidden className="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] text-ink-muted tabular-nums">
-        <div className="flex h-40 flex-col justify-between text-right">
-          {[top, top / 2, 0].map((tick) => (
-            <span key={tick} className="h-0 leading-0">
-              {tick}
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 text-[11px] text-ink-muted tabular-nums">
+        <div aria-hidden className="flex h-40 flex-col justify-between text-right">
+          {[top, top / 2, 0].map((value) => (
+            <span key={value} className="h-0 leading-0">
+              {value}
             </span>
           ))}
         </div>
@@ -40,73 +51,79 @@ export function WeeklyChart({ weeks }: { weeks: Week[] }) {
           {["top-0", "top-1/2", "top-full"].map((line) => (
             <div key={line} className={cn("absolute inset-x-0 border-t border-line", line)} />
           ))}
-          <div className="absolute inset-0 flex">
-            {weeks.map((week, index) => (
-              <WeekBars key={week.week} week={week} top={top} nearEnd={index >= weeks.length / 2} />
+          <div
+            role="group"
+            aria-label={`Proposals created and accepted per ${period === "year" ? "month" : "day"}`}
+            className="absolute inset-0 flex"
+            onKeyDown={move}
+          >
+            {bars.map((bar, index) => (
+              <BarPair
+                key={bar.start}
+                bar={bar}
+                name={name(bar.start)}
+                top={top}
+                dense={bars.length > 12}
+                nearEnd={index >= bars.length / 2}
+                tabIndex={index === current ? 0 : -1}
+                onFocus={() => setCurrent(index)}
+              />
             ))}
           </div>
         </div>
-        <div className="col-start-2 mt-2 flex">
-          {weeks.map(({ week }, index) => (
-            <span key={week} className="flex h-4 w-0 flex-1 justify-center whitespace-nowrap">
-              {index % LABEL_EVERY === 0 && formatShortDay(week)}
+        <div aria-hidden className="col-start-2 mt-2 flex">
+          {bars.map(({ start }, index) => (
+            <span key={start} className="flex h-4 w-0 flex-1 justify-center whitespace-nowrap">
+              {(bars.length - 1 - index) % tickEvery === 0 && tick(start)}
             </span>
           ))}
         </div>
       </div>
-      <details className="text-[13px]">
-        <summary className="w-fit cursor-pointer text-ink-muted hover:text-ink">Show as a table</summary>
-        <Table className="mt-2">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="px-2">Week of</TableHead>
-              {series.map(({ key, label }) => (
-                <TableHead key={key} className="px-2 text-right">
-                  {label}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {weeks.map((week) => (
-              <TableRow key={week.week}>
-                <TableCell className="h-9 px-2">{formatShortDay(week.week)}</TableCell>
-                {series.map(({ key }) => (
-                  <TableCell key={key} className="h-9 px-2 text-right">
-                    {week[key]}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </details>
     </div>
   );
 }
 
-/** The whole column answers the pointer, because the bars themselves can be tiny. */
-function WeekBars({ week, top, nearEnd }: { week: Week; top: number; nearEnd: boolean }) {
+type PairProps = {
+  bar: Bar;
+  name: string;
+  top: number;
+  dense: boolean;
+  nearEnd: boolean;
+  tabIndex: number;
+  onFocus: () => void;
+};
+
+/** The whole column answers the pointer, because the bars themselves can be tiny. Tapping it focuses it. */
+function BarPair({ bar, name, top, dense, nearEnd, tabIndex, onFocus }: PairProps) {
   return (
-    <div className="group relative flex h-full flex-1 items-end justify-center gap-0.5 px-0.5 hover:bg-muted-surface/60">
+    <div
+      role="img"
+      aria-label={`${name}: ${bar.created} created, ${bar.accepted} accepted`}
+      tabIndex={tabIndex}
+      onFocus={onFocus}
+      className={cn(
+        "group relative flex h-full flex-1 items-end justify-center hover:bg-muted-surface/60 focus:bg-muted-surface/60",
+        dense ? "gap-px px-px" : "gap-0.5 px-0.5",
+      )}
+    >
       {series.map(({ key, fill }) => (
         <div
           key={key}
-          className={cn("w-full max-w-4 rounded-t-[4px]", fill)}
-          style={{ height: `${(week[key] / top) * 100}%` }}
+          className={cn("w-full max-w-4", dense ? "rounded-t-[2px]" : "rounded-t-[4px]", fill)}
+          style={{ height: `${(bar[key] / top) * 100}%` }}
         />
       ))}
       <div
         className={cn(
-          "pointer-events-none absolute top-0 z-10 hidden rounded-control border border-line bg-surface px-3 py-2 whitespace-nowrap shadow-md group-hover:block",
+          "pointer-events-none absolute top-0 z-10 hidden rounded-control border border-line bg-surface px-3 py-2 whitespace-nowrap shadow-md group-hover:z-20 group-hover:block group-focus:block",
           nearEnd ? "right-full mr-1" : "left-full ml-1",
         )}
       >
-        <p>Week of {formatShortDay(week.week)}</p>
+        <p>{name}</p>
         {series.map(({ key, label, fill }) => (
           <p key={key} className="flex items-center gap-1.5">
             <span className={cn("h-0.5 w-3", fill)} />
-            <span className="font-semibold text-ink">{week[key]}</span>
+            <span className="font-semibold text-ink">{bar[key]}</span>
             {label}
           </p>
         ))}

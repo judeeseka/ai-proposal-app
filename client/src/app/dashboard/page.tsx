@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageHeading } from "@/components/common/page-heading";
 import { OverviewView, QuickActions } from "@/features/overview";
 
@@ -9,7 +10,9 @@ export default function OverviewPage() {
     <>
       <PageHeading title="Overview" description="What needs you now, and how proposals are doing." />
       <QuickActions />
-      <OverviewView />
+      <Suspense>
+        <OverviewView />
+      </Suspense>
     </>
   );
 }

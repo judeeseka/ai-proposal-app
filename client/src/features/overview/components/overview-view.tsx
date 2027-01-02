@@ -48,7 +48,7 @@ export function OverviewView() {
       <RoleGate role="approver">
         <DecisionList />
       </RoleGate>
-      <PerformanceCard performance={data.performance} />
+      <PerformanceCard />
     </>
   );
 }

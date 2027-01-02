@@ -11,20 +11,15 @@ export type ActionItem = {
 
 export type Counts = { total: number; pendingApproval: number; sent: number; accepted: number };
 
-/** Week is its Monday, such as 2026-12-28. */
-export type Week = { week: string; created: number; accepted: number };
-
-/** The last 12 weeks. Times are medians, and null when nothing was measured. */
-export type Performance = {
-  accepted: number;
-  answered: number;
-  submitSeconds: number | null;
-  approvalSeconds: number | null;
-  weeks: Week[];
-};
-
 export type Overview = {
   counts: Counts;
   actions: { items: ActionItem[]; hasMore: boolean };
-  performance: Performance;
 };
+
+/** The last 7 days, 30 days or 12 months. */
+export type Period = "week" | "month" | "year";
+
+/** One day, or one month in a year. Start is its first day, such as 2026-12-01. */
+export type Bar = { start: string; created: number; accepted: number };
+
+export type Performance = { period: Period; bars: Bar[] };
