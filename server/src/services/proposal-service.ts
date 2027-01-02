@@ -1,6 +1,6 @@
-import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, lt, or } from "drizzle-orm";
 import { type Db, db } from "../db/index.js";
-import { clientLinks, emailDeliveries, proposals, proposalVersions, sections, supportingFiles, users } from "../db/schema.js";
+import { proposals, proposalVersions, sections, supportingFiles, users } from "../db/schema.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../utils/errors/http-error.js";
 import { type Intake, type ListProposalsRequest, termFields, type UpdateTermRequest } from "../utils/validators.js";
 import { logActivity } from "./activity-service.js";
@@ -9,8 +9,9 @@ import type { SessionUser } from "./auth-service.js";
 import { closeStaleRun, hashInputs, latestRun } from "./generation-run-service.js";
 import { listMaterials } from "./material-queries.js";
 import { nextSteps } from "./proposal-document.js";
+import { isSendFailed, lastSends, latestVersions, visibleTo } from "./proposal-list-queries.js";
 import { canApprove, canEdit, canRevise, canSend, canView, isEditable, isFinal } from "./proposal-policy.js";
-import { getDelivery, sendCutoff } from "./send-queries.js";
+import { getDelivery } from "./send-queries.js";
 import { findBlockers, isOutdated } from "./submission-checks.js";
 
 const PAGE_SIZE = 20;
@@ -144,29 +145,8 @@ export async function getProposal(user: SessionUser, id: string, versionNumber?:
 }
 
 export async function listProposals(user: SessionUser, { cursor, status }: ListProposalsRequest["query"]) {
-  const latest = db
-    .selectDistinctOn([proposalVersions.proposalId], {
-      proposalId: proposalVersions.proposalId,
-      versionId: proposalVersions.id,
-      status: proposalVersions.status,
-      companyName: proposalVersions.companyName,
-      clientName: proposalVersions.clientName,
-      estimatedPricing: proposalVersions.estimatedPricing,
-    })
-    .from(proposalVersions)
-    .orderBy(proposalVersions.proposalId, desc(proposalVersions.versionNumber))
-    .as("latest");
-  const lastSend = db
-    .selectDistinctOn([clientLinks.versionId], {
-      versionId: clientLinks.versionId,
-      status: emailDeliveries.status,
-      createdAt: emailDeliveries.createdAt,
-    })
-    .from(emailDeliveries)
-    .innerJoin(clientLinks, eq(clientLinks.id, emailDeliveries.clientLinkId))
-    .where(eq(emailDeliveries.kind, "proposal"))
-    .orderBy(clientLinks.versionId, desc(emailDeliveries.createdAt))
-    .as("last_send");
+  const latest = latestVersions();
+  const lastSend = lastSends();
   const rows = await db
     .select({
       id: proposals.id,
@@ -174,11 +154,7 @@ export async function listProposals(user: SessionUser, { cursor, status }: ListP
       clientName: latest.clientName,
       status: latest.status,
       estimatedPricing: latest.estimatedPricing,
-      /** Approved but not sent, because the last attempt failed or was interrupted. */
-      sendFailed: sql<boolean>`${latest.status} = 'approved' and coalesce(${or(
-        eq(lastSend.status, "failed"),
-        and(eq(lastSend.status, "pending"), lt(lastSend.createdAt, sendCutoff())),
-      )}, false)`,
+      sendFailed: isSendFailed(latest, lastSend),
       ownerName: users.name,
       updatedAt: proposals.updatedAt,
     })
@@ -188,7 +164,7 @@ export async function listProposals(user: SessionUser, { cursor, status }: ListP
     .leftJoin(lastSend, eq(lastSend.versionId, latest.versionId))
     .where(
       and(
-        user.role === "approver" ? undefined : eq(proposals.ownerId, user.id),
+        visibleTo(user),
         status && eq(latest.status, status),
         cursor &&
           or(

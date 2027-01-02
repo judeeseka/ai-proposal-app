@@ -31,9 +31,9 @@ An approver cannot approve a proposal they wrote.
 
 ## 4. Scope
 
-**In scope:** sign-in, intake form, supporting material, Claude generation, section editing and regeneration, internal approval, final document, email delivery, client response, logging and failure handling.
+**In scope:** sign-in, intake form, supporting material, Claude generation, section editing and regeneration, internal approval, final document, email delivery, client response, logging, an overview with a chart of proposals created and accepted, and failure handling.
 
-**Out of scope for now:** e-signatures, payments, analytics, a template editor, CRM integration and real-time co-editing.
+**Out of scope for now:** e-signatures, payments, custom reports, a template editor, CRM integration and real-time co-editing.
 
 ## 5. User flow
 
@@ -116,6 +116,7 @@ An approver cannot approve a proposal they wrote.
 ### 6.7 Tracking and logging
 
 - FR-24: A dashboard lists proposals with client, company, owner, status and last update, with status filtering.
+- FR-24a: An Overview page opens after sign-in, with shortcuts and the number of proposals in total, pending approval, sent and accepted. It lists the user's own proposals that wait for them: returned, failed to send, approved but not sent, or with an expired client link. Approvers also see what waits for their decision. A chart shows proposals created and accepted over the last 7 days, 30 days or 12 months, as chosen. Salespeople see their own numbers, approvers the whole team's.
 - FR-25: An activity log records who did what, to which version and when, including failures.
 - FR-25a: An Activity page shows that log, newest first, with a filter for failures and each failure's reference ID. Salespeople see their own proposals. Approvers see everything, including account changes.
 - FR-26: A generation log records every Claude call, including regenerations, relevance checks and call notes: proposal (none yet for a call note), version, section, user, model, input, output and cache tokens, stop reason, status, duration and time.

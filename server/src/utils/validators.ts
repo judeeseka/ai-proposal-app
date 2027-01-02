@@ -331,6 +331,15 @@ export type UpdateSectionRequest = z.infer<typeof updateSectionSchema>;
 export type RegenerateSectionRequest = z.infer<typeof regenerateSectionSchema>;
 export type ChooseTextRequest = z.infer<typeof chooseTextSchema>;
 
+/* Overview */
+
+export const performancePeriods = ["week", "month", "year"] as const;
+
+export const getPerformanceSchema = noInputSchema.extend({
+  query: z.object({ period: z.enum(performancePeriods, "That period isn't valid.").default("month") }).strict(),
+});
+export type GetPerformanceRequest = z.infer<typeof getPerformanceSchema>;
+
 /* Activity */
 
 export const activityFilters = ["all", "proposals", "accounts", "failures"] as const;

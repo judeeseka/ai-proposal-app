@@ -18,6 +18,20 @@ export const formatMoment = (iso: string) => moment.format(new Date(iso));
 /** A date without a time, such as 2026-12-01. It must not shift with the visitor's time zone. */
 export const formatCalendarDay = (date: string) => calendarDay.format(new Date(`${date}T00:00:00Z`));
 
+const shortDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** A date without a time or year, such as "28 Dec", for chart labels. */
+export const formatShortDay = (date: string) => shortDay.format(new Date(`${date}T00:00:00Z`));
+
+const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const shortMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+
+/** The month a date is in, such as "December 2026". */
+export const formatMonth = (date: string) => month.format(new Date(`${date}T00:00:00Z`));
+
+/** The same for chart labels, such as "Dec". */
+export const formatShortMonth = (date: string) => shortMonth.format(new Date(`${date}T00:00:00Z`));
+
 /** The visitor's local day as YYYY-MM-DD, the form a date input uses. */
 export function getToday() {
   const now = new Date();

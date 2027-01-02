@@ -51,7 +51,12 @@ Page title 28/34 bold. Stat value 22 bold. Body 14. Secondary 12-13. Numbers use
 - Table: surface card, row height 52px, two-line first column (name 14 medium, detail 12 muted),
   40px rounded initial avatar, right-aligned values, no zebra stripes.
 - Chip: muted-surface, 11px medium, 6px radius.
-- Shadows only on menus and modals.
+- Action list (Overview): one row per proposal with its name, a chip that says why it waits, and one secondary
+  button named after the next step. The button opens the proposal; nothing is changed or sent from the list.
+- Chart: plain elements and tokens, no library. Bars up to 16px wide with 4px rounded tops (2px when dense),
+  1px line gridlines, one axis. Two series use info then accent, a pair that passes colour-blind checks
+  (accent with success does not). Always with a legend, and values on hover, tap and arrow keys.
+- Shadows only on menus, modals and chart tooltips.
 
 ## Proposal mapping
 - Stats: Total, Pending approval, Sent, Accepted.

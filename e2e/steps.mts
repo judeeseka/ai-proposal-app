@@ -31,7 +31,7 @@ export async function signInHere(page: Page, person: Person) {
 export async function signIn(page: Page, person: Person) {
   await page.goto("/login");
   await signInHere(page, person);
-  await expect(page.getByRole("heading", { name: "Proposals", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
 }
 
 /** A separate browser session, as another person would have. */

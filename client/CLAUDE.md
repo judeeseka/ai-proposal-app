@@ -13,9 +13,9 @@ app/
 api/[...path]/route.ts proxy to Express
 (auth)/ login, accept-invite
 (client)/p/ public proposal page, no sidebar. The link is `/p#token`, so the token stays out of server logs
-dashboard/ layout.tsx (guards + shell), proposals/, approvals/, activity/, users/
+dashboard/ layout.tsx (guards + shell), page.tsx (overview), proposals/, approvals/, activity/, users/
 layout.tsx providers, fonts, Toaster
-features/<name>/ auth, proposals, approvals, activity, users, client-review
+features/<name>/ auth, overview, proposals, approvals, activity, users, client-review
 components/
 api/client.ts request functions only
 api/queries/\*.ts queryOptions factories
