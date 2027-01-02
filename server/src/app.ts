@@ -9,6 +9,7 @@ import { activityRoutes } from "./routes/activity-routes.js";
 import { approvalRoutes } from "./routes/approval-routes.js";
 import { authRoutes } from "./routes/auth-routes.js";
 import { clientReviewRoutes } from "./routes/client-review-routes.js";
+import { overviewRoutes } from "./routes/overview-routes.js";
 import { proposalRoutes } from "./routes/proposal-routes.js";
 import { userRoutes } from "./routes/user-routes.js";
 
@@ -34,6 +35,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/approvals", approvalRoutes);
 app.use("/api/activity", activityRoutes);
+app.use("/api/overview", overviewRoutes);
 app.use("/api/client-review", clientReviewRoutes);
 
 app.use(unknownRoute);
