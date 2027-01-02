@@ -8,6 +8,7 @@ import { handleApiError } from "@/lib/handle-api-error";
 import { overviewQueries } from "../api/queries/overview";
 import { ActionList } from "./action-list";
 import { DecisionList } from "./decision-list";
+import { PerformanceCard } from "./performance-card";
 import { StatCards } from "./stat-cards";
 
 export function OverviewView() {
@@ -47,6 +48,7 @@ export function OverviewView() {
       <RoleGate role="approver">
         <DecisionList />
       </RoleGate>
+      <PerformanceCard performance={data.performance} />
     </>
   );
 }
