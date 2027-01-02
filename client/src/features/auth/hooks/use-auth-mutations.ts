@@ -10,7 +10,7 @@ export function useLogin() {
     mutationFn: login,
     onSuccess: () => {
       const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(safeReturnPath(next) ?? "/dashboard/proposals");
+      router.replace(safeReturnPath(next) ?? "/dashboard");
     },
   });
 }

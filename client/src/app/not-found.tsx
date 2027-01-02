@@ -10,7 +10,7 @@ export default function NotFound() {
         It may have moved, or you may not have access to it.
       </EmptyState>
       <Button asChild variant="secondary">
-        <Link href="/dashboard/proposals">Go to proposals</Link>
+        <Link href="/dashboard">Go to overview</Link>
       </Button>
     </main>
   );

@@ -21,7 +21,7 @@ export function SidebarContent({ account, onNavigate }: Props) {
 
   return (
     <div className="flex min-h-full flex-col gap-6 px-3 py-5">
-      <Link href="/dashboard/proposals" onClick={onNavigate} className="flex h-10 items-center rounded-control px-2">
+      <Link href="/dashboard" onClick={onNavigate} className="flex h-10 items-center rounded-control px-2">
         <Logo />
       </Link>
       <Button asChild>
